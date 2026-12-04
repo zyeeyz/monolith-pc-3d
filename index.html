@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#08090c" />
+  <title>MONOLITH SYSTEMS — 3D Инженерная Лаборатория ПК</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" />
+  <link rel="preload" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300;500;600;700&family=Manrope:wght@400;500;600;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300;500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="style.css?v=7" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true">
+          <rect x="4" y="5" width="6" height="22" fill="currentColor"/>
+          <polygon points="13,5 19,5 19,27 13,27" fill="currentColor" opacity="0.55"/>
+          <rect x="22" y="10" width="6" height="17" fill="currentColor"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">MONOLITH <span>SYSTEMS</span></div>
+        <div class="brand-sub" id="compat-badge">Сборка совместима</div>
+      </div>
+    </div>
+
+    <div class="top-stats">
+      <div class="stat-chip balance-chip">
+        <span class="stat-label">Баланс <em class="mining-rate hidden" id="mining-rate-top"></em></span>
+        <b id="stat-balance">25 000 ₽</b>
+      </div>
+      <div class="stat-chip">
+        <span class="stat-label">Мощность</span>
+        <b id="stat-watts">177 / 450 Вт</b>
+      </div>
+      <div class="stat-chip">
+        <span class="stat-label">Цена ПК</span>
+        <b id="stat-price">53 100 ₽</b>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button class="pill-btn danger-pill" id="btn-reset-top" title="Сбросить деньги и все купленные детали">Сброс</button>
+      <button class="pill-btn on" id="btn-power" title="Включить или выключить ПК">Питание</button>
+      <button class="pill-btn" id="btn-glass" title="Открыть боковое стекло">Стекло</button>
+      <button class="pill-btn primary" id="btn-desktop">Рабочий стол</button>
+    </div>
+  </header>
+
+  <!-- Camera Views -->
+  <aside class="view-rail">
+    <div class="rail-label">Камера</div>
+    <button class="view-btn active" data-view="desk"><i>01</i>Стол</button>
+    <button class="view-btn" data-view="pc"><i>02</i>Корпус</button>
+    <button class="view-btn" data-view="inside"><i>03</i>Внутри</button>
+    <button class="view-btn" data-view="gpu"><i>04</i>Видеокарта</button>
+    <button class="view-btn" data-view="top"><i>05</i>Сверху</button>
+    <button class="view-btn" data-view="monitor"><i>06</i>Монитор</button>
+  </aside>
+
+  <!-- Live Telemetry Strip -->
+  <div class="telemetry">
+    <div class="tele-item">
+      <span>CPU</span>
+      <b id="tele-cpu">40°C</b>
+    </div>
+    <div class="tele-item">
+      <span>GPU</span>
+      <b id="tele-gpu">41°C</b>
+    </div>
+    <div class="tele-item">
+      <span>Ранг</span>
+      <b id="tele-tier">C СТАРТ</b>
+    </div>
+    <div class="tele-item">
+      <span>Майнинг</span>
+      <b id="tele-hash">26 MH/s</b>
+    </div>
+  </div>
+
+  <!-- Configurator / Shop Panel -->
+  <aside class="builder" id="builder-panel">
+    <div class="builder-head" id="builder-toggle">
+      <div class="builder-head-left">
+        <span class="builder-title">Магазин ПК</span>
+        <span class="builder-mobile-price" id="mobile-balance">25 000 ₽</span>
+      </div>
+      <span class="builder-chevron" aria-hidden="true"></span>
+    </div>
+
+    <div class="builder-body">
+      <div class="compat-alert hidden" id="compat-alert">
+        <div class="compat-alert-text" id="compat-alert-text"></div>
+        <button class="compat-fix-btn" id="compat-fix-btn">Подобрать</button>
+      </div>
+
+      <!-- Search + Owned Filter -->
+      <div class="shop-tools">
+        <input type="text" id="part-search" class="part-search" placeholder="Поиск: RTX 5090, Ryzen..." autocomplete="off" />
+        <button class="filter-owned-btn" id="btn-filter-owned">Мои</button>
+      </div>
+
+      <!-- Category Tabs (8 in 2 clean rows) -->
+      <div class="cat-tabs" id="cat-tabs"></div>
+
+      <!-- Parts List -->
+      <div class="parts-list" id="parts-list"></div>
+
+      <!-- RGB Controller -->
+      <div class="rgb-bar">
+        <span class="section-label">RGB</span>
+        <div class="rgb-dots" id="rgb-dots"></div>
+      </div>
+
+      <button class="cta-test" id="btn-test-cta">Заработать: Майнинг и Игры</button>
+    </div>
+  </aside>
+
+  <!-- Virtual Desktop / AERO OS Overlay -->
+  <div class="os-overlay hidden" id="os-overlay">
+    <div class="os-monitor-frame">
+      <!-- BIOS / Boot screen -->
+      <div class="os-boot hidden" id="os-boot">
+        <div class="bios-logo">MONOLITH UEFI BIOS · POST DIAGNOSTICS</div>
+        <div class="bios-lines" id="bios-lines"></div>
+        <div class="bios-error-actions hidden" id="bios-error-actions">
+          <button class="os-btn primary" id="bios-fix-btn">Поставить совместимые (из купленных)</button>
+          <button class="os-btn" id="bios-exit-btn">Вернуться в магазин</button>
+        </div>
+      </div>
+
+      <!-- Live Desktop Screen -->
+      <div class="os-desktop hidden" id="os-desktop">
+        <div class="os-topbar">
+          <div class="os-brand">MONOLITH OS 4.0</div>
+          <div class="os-balance-pill">Баланс: <b id="os-balance">25 000 ₽</b></div>
+          <div class="os-top-right">
+            <span class="os-clock" id="os-clock">19:30</span>
+            <button class="os-close-btn" id="os-exit-btn">К 3D столу</button>
+          </div>
+        </div>
+
+        <div class="os-workspace">
+          <!-- App Switcher -->
+          <nav class="os-dock">
+            <button class="os-app-btn active" data-app="mining">
+              <span class="os-icon">⛏</span>
+              <span>Майнинг</span>
+            </button>
+            <button class="os-app-btn" data-app="games">
+              <span class="os-icon">🎮</span>
+              <span>Игры</span>
+            </button>
+            <button class="os-app-btn" data-app="bench">
+              <span class="os-icon">⚡</span>
+              <span>Бенчмарк</span>
+            </button>
+            <button class="os-app-btn" data-app="rank">
+              <span class="os-icon">🏆</span>
+              <span>Рейтинг</span>
+            </button>
+            <button class="os-app-btn" data-app="system">
+              <span class="os-icon">🖥</span>
+              <span>Система</span>
+            </button>
+            <button class="os-app-btn" data-app="rgb">
+              <span class="os-icon">🌈</span>
+              <span>RGB</span>
+            </button>
+          </nav>
+
+          <!-- Active App Window -->
+          <div class="os-window">
+            <!-- Mining App -->
+            <div class="os-pane" data-pane="mining">
+              <div class="pane-head">
+                <div>
+                  <h2>MONOLITH Compute Miner</h2>
+                  <p>Добывайте деньги в реальном времени — доход зависит от GPU, CPU и охлаждения</p>
+                </div>
+                <button class="os-btn primary" id="btn-toggle-mining">Запустить майнинг</button>
+              </div>
+
+              <div class="coin-row" id="coin-row">
+                <button class="coin-btn active" data-coin="kaspa" data-mult="1.0">Kaspa (KAS) · Стабильный</button>
+                <button class="coin-btn" data-coin="etc" data-mult="1.15">Ethereum AI · +15% жарче</button>
+                <button class="coin-btn" data-coin="btc" data-mult="1.3">GPU Render Farm · +30% нагрузка</button>
+              </div>
+
+              <div class="bench-metrics">
+                <div class="metric-card"><span>Хешрейт</span><b id="m-hash">26 MH/s</b></div>
+                <div class="metric-card"><span>Доход</span><b id="m-income">+1 508 ₽/с</b></div>
+                <div class="metric-card"><span>Темп. CPU/GPU</span><b id="m-temps">40° / 41°</b></div>
+                <div class="metric-card"><span>Добыто всего</span><b id="m-earned">0 ₽</b></div>
+              </div>
+
+              <div class="mining-log" id="mining-log">
+                <div class="log-line">Готов к майнингу. Работает даже в фоне, когда вы покупаете детали!</div>
+              </div>
+            </div>
+
+            <!-- Games & Earning App -->
+            <div class="os-pane hidden" data-pane="games">
+              <div class="pane-head">
+                <div>
+                  <h2>Игры, Стримы и Кибер-Аим</h2>
+                  <p>Чем выше FPS вашего ПК — тем больше денег приносит каждый клик и стрим!</p>
+                </div>
+                <div class="res-switch">
+                  <button class="res-btn" data-res="1080p">1080p</button>
+                  <button class="res-btn active" data-res="1440p">1440p</button>
+                  <button class="res-btn" data-res="4k">4K</button>
+                </div>
+              </div>
+
+              <!-- Interactive Aim Mini-Game + Auto Stream -->
+              <div class="earn-game-box">
+                <div class="aim-header">
+                  <div>
+                    <b>Кибер-Аим (Заработок за попадания)</b>
+                    <small id="aim-reward-info">+1 400 ₽ за мишень (зависит от CS2 FPS)</small>
+                  </div>
+                  <div class="aim-actions">
+                    <button class="os-btn primary" id="btn-start-aim">Играть (15с)</button>
+                    <button class="os-btn" id="btn-start-stream">Стрим (+<span id="stream-val">3 500</span> ₽)</button>
+                  </div>
+                </div>
+                <div class="aim-arena" id="aim-arena">
+                  <div class="aim-placeholder" id="aim-placeholder">Нажмите «Играть (15с)» и кликайте по мишеням, чтобы быстро заработать на новую видеокарту!</div>
+                </div>
+              </div>
+
+              <div class="games-list" id="games-list"></div>
+            </div>
+
+            <!-- Benchmark App -->
+            <div class="os-pane hidden" data-pane="bench">
+              <div class="pane-head">
+                <div>
+                  <h2>Стресс-тест и Бенчмарк</h2>
+                  <p>Проверка стабильности CPU, GPU и охлаждения под 100% нагрузкой</p>
+                </div>
+                <button class="os-btn primary" id="btn-run-bench">Запустить тест</button>
+              </div>
+              <div class="oc-box">
+                <div class="oc-head">
+                  <span>🔥 Разгон CPU / GPU (Overclocking)</span>
+                  <b id="oc-val">+0%</b>
+                </div>
+                <input type="range" id="oc-slider" min="0" max="20" step="2" value="0" />
+                <small>Повышает FPS, хешрейт и балл, но усиливает нагрев и потребление Вт</small>
+              </div>
+              <div class="bench-metrics">
+                <div class="metric-card"><span>CPU Темп.</span><b id="b-cpu-t">40°C</b></div>
+                <div class="metric-card"><span>GPU Темп.</span><b id="b-gpu-t">41°C</b></div>
+                <div class="metric-card"><span>Потребление</span><b id="b-watts">177 Вт</b></div>
+                <div class="metric-card"><span>Оценка</span><b id="b-score">—</b></div>
+              </div>
+              <div class="bench-progress-wrap">
+                <div class="bench-bar"><div class="bench-fill" id="bench-fill"></div></div>
+                <div class="bench-status" id="bench-status">Нажмите «Запустить тест», чтобы проверить охлаждение и балл сборки</div>
+              </div>
+              <canvas id="bench-chart" width="640" height="160"></canvas>
+            </div>
+
+            <!-- Leaderboard & Backend Sync App -->
+            <div class="os-pane hidden" data-pane="rank">
+              <div class="pane-head">
+                <div>
+                  <h2>Глобальный рейтинг сборок</h2>
+                  <p id="backend-status-text">Подключение к бэкенду MONOLITH SQLite...</p>
+                </div>
+              </div>
+              <div class="rank-publish">
+                <input type="text" id="rank-nick" class="part-search" placeholder="Ваш никнейм (например: ProBuilder)" maxlength="24" />
+                <button class="os-btn primary" id="btn-publish-rank">Опубликовать сборку</button>
+              </div>
+              <div class="rank-list" id="rank-list"></div>
+            </div>
+
+            <!-- System & Inventory App -->
+            <div class="os-pane hidden" data-pane="system">
+              <div class="pane-head">
+                <div>
+                  <h2>Паспорт системы и инвентарь</h2>
+                  <p>Все купленные детали остаются у вас навсегда — менять их можно бесплатно</p>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <button class="os-btn primary" id="btn-copy-build">Скопировать</button>
+                  <button class="os-btn danger" id="btn-reset-save">Сброс прогресса</button>
+                </div>
+              </div>
+              <div class="sys-grid" id="sys-grid"></div>
+              <div class="sell-section">
+                <div class="section-label">Купленные запасные детали (можно продать за 70%)</div>
+                <div class="sell-list" id="sell-list"></div>
+              </div>
+            </div>
+
+            <!-- RGB Control App -->
+            <div class="os-pane hidden" data-pane="rgb">
+              <div class="pane-head">
+                <div>
+                  <h2>MONOLITH Light Sync</h2>
+                  <p>Синхронизация подсветки корпуса, кулеров, видеокарты, ОЗУ и рабочего стола</p>
+                </div>
+              </div>
+              <div class="os-rgb-grid" id="os-rgb-grid"></div>
+              <div class="os-rgb-controls">
+                <button class="os-btn" id="os-toggle-glass">Открыть / закрыть стекло</button>
+                <button class="os-btn" id="os-reboot-btn">Перезагрузить ПК</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Full Reset Modal -->
+  <div class="modal-overlay hidden" id="reset-modal">
+    <div class="modal-card">
+      <h3>Полный сброс прогресса</h3>
+      <p>Все деньги, заработок и купленные комплектующие будут удалены. Вы начнёте заново со стартовым ПК и 25 000 ₽.</p>
+      <div class="modal-actions">
+        <button class="os-btn" id="reset-cancel">Отмена</button>
+        <button class="os-btn danger" id="reset-confirm">Да, сбросить всё</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script type="module" src="app.js?v=7"></script>
+</body>
+</html>
