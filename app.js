@@ -463,13 +463,14 @@ function drawMonitorScreen() {
   const w = screenCanvas.width, h = screenCanvas.height, ctx = screenCtx;
   const rgb = RGB_THEMES[state.rgbKey];
 
+  const en = typeof currentLang !== 'undefined' && currentLang === 'en';
   if (!state.powerOn) {
     ctx.fillStyle = '#05070b';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = 'rgba(255,255,255,0.16)';
     ctx.font = '600 16px Manrope, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('ПК ВЫКЛЮЧЕН · НАЖМИТЕ «ПИТАНИЕ»', w / 2, h / 2);
+    ctx.fillText(en ? 'PC OFF · PRESS POWER' : 'ПК ВЫКЛЮЧЕН · НАЖМИТЕ «ПИТАНИЕ»', w / 2, h / 2);
     screenTex.needsUpdate = true;
     return;
   }
@@ -480,10 +481,10 @@ function drawMonitorScreen() {
     ctx.fillStyle = '#fb7185';
     ctx.font = '700 22px Unbounded, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('ОШИБКА ЗАПУСКА BIOS', w / 2, h / 2 - 18);
+    ctx.fillText(en ? 'BIOS BOOT ERROR' : 'ОШИБКА ЗАПУСКА BIOS', w / 2, h / 2 - 18);
     ctx.fillStyle = '#fecdd3';
     ctx.font = '500 14px Manrope, sans-serif';
-    ctx.fillText(evalData.issues[0]?.title || 'Проверьте совместимость', w / 2, h / 2 + 16);
+    ctx.fillText(evalData.issues[0]?.title || (en ? 'Check compatibility' : 'Проверьте совместимость'), w / 2, h / 2 + 16);
     screenTex.needsUpdate = true;
     return;
   }
@@ -506,7 +507,7 @@ function drawMonitorScreen() {
   ctx.fillStyle = state.miningOn ? '#34d399' : '#d97757';
   ctx.font = '700 11.5px Unbounded, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(state.miningOn ? `⛏ МАЙНИНГ: +${Math.round(evalData.miningPerSec * state.coinMult).toLocaleString('ru-RU')} ₽/с` : 'MONOLITH OS 4.0', 14, 18);
+  ctx.fillText(state.miningOn ? `⛏ ${en ? 'MINING' : 'МАЙНИНГ'}: +${Math.round(evalData.miningPerSec * state.coinMult).toLocaleString('ru-RU')} ₽/${en ? 's' : 'с'}` : 'MONOLITH OS 4.0', 14, 18);
   ctx.fillStyle = '#f29b7c';
   ctx.font = '700 11px Unbounded, sans-serif';
   ctx.textAlign = 'right';
@@ -527,9 +528,9 @@ function drawMonitorScreen() {
 
   const t = getLiveTemps();
   const cards = [
-    ['CPU ТЕМП', `${t.cpu}°C`],
-    ['GPU ТЕМП', `${t.gpu}°C`],
-    ['МАЙНИНГ', `${evalData.hashRate} MH/s`],
+    [en ? 'CPU TEMP' : 'CPU ТЕМП', `${t.cpu}°C`],
+    [en ? 'GPU TEMP' : 'GPU ТЕМП', `${t.gpu}°C`],
+    [en ? 'MINING' : 'МАЙНИНГ', `${evalData.hashRate} MH/s`],
     ['CS2 FPS', `${evalData.games[1].fps} FPS`],
   ];
   cards.forEach(([lbl, val], idx) => {
@@ -1113,12 +1114,103 @@ btnFilterOwned.addEventListener('click', () => {
   renderPartsList();
 });
 
+const CAT_SHORT_EN = {
+  case: 'Case', mobo: 'Mobo', cpu: 'CPU', cooler: 'Cooler', gpu: 'GPU', ram: 'RAM',
+  ssd: 'SSD', psu: 'PSU', fans: 'Fans', cables: 'Cables', monitor: 'Monitor',
+  keyboard: 'Keyboard', mouse: 'Mouse', mousepad: 'Mousepad',
+};
+const CAT_LABEL_EN = {
+  case: 'PC Case', mobo: 'Motherboard', cpu: 'Processor (CPU)', cooler: 'Cooling',
+  gpu: 'Graphics Card (GPU)', ram: 'Memory (RAM)', ssd: 'SSD Storage', psu: 'Power Supply',
+  fans: 'Case Fans', cables: 'PSU Cables', monitor: 'Monitor', keyboard: 'Keyboard',
+  mouse: 'Mouse', mousepad: 'Mousepad',
+};
+const RGB_NAME_EN = {
+  gold: 'Titanium Copper', white: 'Platinum', cyber: 'Cobalt',
+  crimson: 'Crimson', emerald: 'Emerald', off: 'Off',
+};
+let currentLang = localStorage.getItem('monolith_lang') === 'en' ? 'en' : 'ru';
+
+function trPartText(str) {
+  if (currentLang !== 'en' || !str) return str;
+  return str
+    .replace(/\b(\d+)\s*яд(?:ер|ра|ро)\b/gi, '$1 cores')
+    .replace(/\b(\d+)\s*поток(?:ов|а)?\b/gi, '$1 threads')
+    .replace(/(\d+)\s*шт\b/gi, '$1 pcs')
+    .replace(/(\d+)\s*мм\b/gi, '$1mm')
+    .replace(/\bГГц\b/g, 'GHz')
+    .replace(/\bМТ\/с\b/g, 'MT/s')
+    .replace(/\bМБ\/с\b/g, 'MB/s')
+    .replace(/\bГБ\b/g, 'GB')
+    .replace(/\bТБ\b/g, 'TB')
+    .replace(/\bВт\b/g, 'W')
+    .replace(/\bГц\b/g, 'Hz')
+    .replace(/\bмс\b/g, 'ms')
+    .replace(/СЖО/g, 'AIO Liquid')
+    .replace(/Закалённое стекло/gi, 'Tempered glass')
+    .replace(/Панорамное закалённое стекло с 3 сторон/gi, '3-sided panoramic tempered glass')
+    .replace(/Фронтальная сетка/gi, 'Front mesh')
+    .replace(/Перфорированная стальная панель/gi, 'Perforated steel front')
+    .replace(/вентиляторов/gi, 'fans')
+    .replace(/вентилятора/gi, 'fans')
+    .replace(/вентилятор/gi, 'fan')
+    .replace(/медные тепловые трубки/gi, 'copper heatpipes')
+    .replace(/тепловых трубок/gi, 'heatpipes')
+    .replace(/медных трубок/gi, 'copper heatpipes')
+    .replace(/Двойная башня/gi, 'Dual-tower')
+    .replace(/Две башни/gi, 'Dual-tower')
+    .replace(/Башенный кулер/gi, 'Tower cooler')
+    .replace(/Компактная башня/gi, 'Compact tower')
+    .replace(/Бесшумная/gi, 'Silent')
+    .replace(/Беспроводная/gi, 'Wireless')
+    .replace(/беспроводная/gi, 'wireless')
+    .replace(/Мембранная/gi, 'Membrane')
+    .replace(/Офисная/gi, 'Office')
+    .replace(/Изогнутый/gi, 'Curved')
+    .replace(/к доходу от игр и стримов/gi, 'games & streams income')
+    .replace(/к доходу от игр/gi, 'game income')
+    .replace(/к доходу в играх/gi, 'game income')
+    .replace(/к доходу/gi, 'income')
+    .replace(/в Аиме/gi, 'Aim income')
+    .replace(/Классический тканевый коврик/gi, 'Classic cloth mousepad')
+    .replace(/Большой чёрный игровой ковёр/gi, 'Large black gaming desk mat')
+    .replace(/Легенда киберспорта/gi, 'Esports legend')
+    .replace(/Прошитые края/gi, 'Stitched edges')
+    .replace(/Скоростное покрытие/gi, 'Speed surface')
+    .replace(/RGB-подсветка по периметру/gi, 'Perimeter RGB lighting')
+    .replace(/Двухзонная RGB-лента/gi, 'Dual-zone RGB strip')
+    .replace(/Японский эталон контроля/gi, 'Japanese control benchmark')
+    .replace(/Бордовый японский жаккард/gi, 'Wine red Japanese jacquard')
+    .replace(/Белое закалённое стекло/gi, 'White tempered glass pad')
+    .replace(/Комплектные кабели блока питания/gi, 'Stock PSU Cables')
+    .replace(/Заводские чёрные кабели из коробки БП/gi, 'Standard black factory PSU cables')
+    .replace(/Светящиеся ARGB-кабели питания в 3D!/gi, 'Glowing 3D ARGB power cables')
+    .replace(/с радиатором/gi, 'with heatsink')
+    .replace(/Надёжный/gi, 'Reliable')
+    .replace(/Модульный/gi, 'Modular')
+    .replace(/Стартовый БП/gi, 'Entry PSU')
+    .replace(/Для среднего ПК/gi, 'Mid-range PC')
+    .replace(/Для RTX 5090/gi, 'RTX 5090 ready')
+    .replace(/Серверный запас/gi, 'Workstation headroom')
+    .replace(/Базовая бюджетная плата/gi, 'Entry budget motherboard')
+    .replace(/Отличная база для/gi, 'Solid base for')
+    .replace(/Надёжная база под/gi, 'Reliable base for')
+    .replace(/Флагман/gi, 'Flagship')
+    .replace(/Абсолютный игровой флагман мира/gi, 'Ultimate gaming flagship')
+    .replace(/Монстр вычислений мира/gi, 'Workstation compute monster')
+    .replace(/Профессиональная станция/gi, 'Pro workstation')
+    .replace(/Рабочая станция/gi, 'Workstation')
+    .replace(/Народный хит/gi, 'Best value')
+    .replace(/Легенда игр/gi, 'Gaming legend')
+    .replace(/Топ для FPS/gi, 'Top FPS leader');
+}
+
 function renderCatTabs() {
   catTabs.innerHTML = '';
   CATEGORIES.forEach((cat) => {
     const b = document.createElement('button');
     b.className = `cat-tab${state.activeCat === cat.id ? ' active' : ''}`;
-    b.textContent = cat.short;
+    b.textContent = currentLang === 'en' ? (CAT_SHORT_EN[cat.id] || cat.short) : cat.short;
     b.addEventListener('click', () => {
       state.activeCat = cat.id;
       renderCatTabs();
@@ -1150,7 +1242,7 @@ function renderPartsList() {
   });
 
   if (filtered.length === 0) {
-    partsList.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:12px;padding:24px 10px">Ничего не найдено</div>';
+    partsList.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:12px;padding:24px 10px">${currentLang === 'en' ? 'Nothing found' : 'Ничего не найдено'}</div>`;
     return;
   }
 
@@ -1163,11 +1255,14 @@ function renderPartsList() {
     card.className = `part-card${equipped ? ' selected' : owned ? ' owned' : canAfford ? '' : ' locked'}`;
 
     let statusCls = 'buy';
-    let statusText = `Купить · ${item.price.toLocaleString('ru-RU')} ₽`;
-    if (equipped) { statusCls = 'equipped'; statusText = 'Установлено'; }
-    else if (owned) { statusCls = 'owned'; statusText = 'Куплено · Поставить'; }
+    let statusText = currentLang === 'en'
+      ? `Buy · ${item.price.toLocaleString('ru-RU')} ₽`
+      : `Купить · ${item.price.toLocaleString('ru-RU')} ₽`;
+    if (equipped) { statusCls = 'equipped'; statusText = currentLang === 'en' ? 'Equipped' : 'Установлено'; }
+    else if (owned) { statusCls = 'owned'; statusText = currentLang === 'en' ? 'Owned · Equip' : 'Куплено · Поставить'; }
     else if (!canAfford) { statusCls = 'cant'; statusText = `${item.price.toLocaleString('ru-RU')} ₽`; }
 
+    const wUnit = currentLang === 'en' ? 'W' : 'Вт';
     const badges = [];
     if (state.activeCat === 'mobo') {
       const ok = item.socket === currentCpu.socket;
@@ -1175,27 +1270,27 @@ function renderPartsList() {
     } else if (state.activeCat === 'cpu') {
       const ok = item.socket === currentMobo.socket;
       badges.push(`<span class="part-badge${ok ? ' good' : ' bad'}">${item.socket}</span>`);
-      badges.push(`<span class="part-badge">${item.watts} Вт</span>`);
+      badges.push(`<span class="part-badge">${item.watts} ${wUnit}</span>`);
     } else if (state.activeCat === 'gpu') {
       badges.push(`<span class="part-badge good">${item.hashRate} MH/s</span>`);
-      badges.push(`<span class="part-badge">${item.watts} Вт</span>`);
+      badges.push(`<span class="part-badge">${item.watts} ${wUnit}</span>`);
     } else if (state.activeCat === 'cooler') {
-      badges.push(`<span class="part-badge good">Охлаждение ${item.coolingPower}</span>`);
+      badges.push(`<span class="part-badge good">${currentLang === 'en' ? 'Cooling' : 'Охлаждение'} ${item.coolingPower}</span>`);
     } else if (state.activeCat === 'fans') {
-      badges.push(`<span class="part-badge good">Поток +${item.airflowBonus}</span>`);
+      badges.push(`<span class="part-badge good">${currentLang === 'en' ? 'Airflow' : 'Поток'} +${item.airflowBonus}</span>`);
     } else if (state.activeCat === 'monitor' || state.activeCat === 'keyboard' || state.activeCat === 'mouse' || state.activeCat === 'mousepad') {
-      badges.push(`<span class="part-badge good">Доход в играх ×${item.bonus.toFixed(2)}</span>`);
+      badges.push(`<span class="part-badge good">${currentLang === 'en' ? 'Game income' : 'Доход в играх'} ×${item.bonus.toFixed(2)}</span>`);
     } else if (state.activeCat === 'psu') {
       const ok = item.capacity >= evalData.totalWatts + 40;
-      badges.push(`<span class="part-badge${ok ? ' good' : ' bad'}">${item.capacity} Вт</span>`);
+      badges.push(`<span class="part-badge${ok ? ' good' : ' bad'}">${item.capacity} ${wUnit}</span>`);
     }
 
     card.innerHTML = `
       <div class="part-top">
-        <span class="part-name">${item.name}</span>
+        <span class="part-name">${trPartText(item.name)}</span>
         <span class="part-status ${statusCls}">${statusText}</span>
       </div>
-      <div class="part-desc">${item.desc}</div>
+      <div class="part-desc">${trPartText(item.desc)}</div>
       ${badges.length ? `<div class="part-badges">${badges.join('')}</div>` : ''}
     `;
     card.addEventListener('click', () => handlePartClick(state.activeCat, item));
@@ -1225,7 +1320,7 @@ function updateStatsUI() {
   evalData = evaluateBuild(state.build, state.ocLevel);
   updateBalanceUI();
   statPrice.textContent = `${evalData.totalPrice.toLocaleString('ru-RU')} ₽`;
-  statWatts.textContent = `${evalData.totalWatts} / ${evalData.parts.psu.capacity} Вт`;
+  statWatts.textContent = `${evalData.totalWatts} / ${evalData.parts.psu.capacity} ${currentLang === 'en' ? 'W' : 'Вт'}`;
 
   const t = getLiveTemps();
   teleCpu.textContent = state.powerOn ? `${t.cpu}°C` : 'OFF';
@@ -1237,18 +1332,18 @@ function updateStatsUI() {
   const warnIssue = evalData.issues.find((i) => i.severity === 'warn');
 
   if (errIssue) {
-    compatBadge.textContent = 'Ошибка совместимости';
+    compatBadge.textContent = currentLang === 'en' ? 'Compatibility Error' : 'Ошибка совместимости';
     compatBadge.className = 'brand-sub err';
     compatAlert.className = 'compat-alert';
     compatAlertText.textContent = errIssue.title;
     if (state.miningOn) stopMining();
   } else if (warnIssue) {
-    compatBadge.textContent = 'Есть рекомендация';
+    compatBadge.textContent = currentLang === 'en' ? 'Recommendation' : 'Есть рекомендация';
     compatBadge.className = 'brand-sub warn';
     compatAlert.className = 'compat-alert warn';
     compatAlertText.textContent = warnIssue.title;
   } else {
-    compatBadge.textContent = 'Сборка полностью совместима';
+    compatBadge.textContent = currentLang === 'en' ? 'Fully Compatible Build' : 'Сборка полностью совместима';
     compatBadge.className = 'brand-sub';
     compatAlert.className = 'compat-alert hidden';
   }
@@ -1633,7 +1728,9 @@ function renderOsSystem() {
     const ownedCount = PARTS[cat.id].filter((x) => isOwned(cat.id, x.id)).length;
     const div = document.createElement('div');
     div.className = 'sys-card';
-    div.innerHTML = `<span>${cat.label} (Куплено: ${ownedCount}/${PARTS[cat.id].length})</span><b>${p.name}</b><small>${p.price.toLocaleString('ru-RU')} ₽</small>`;
+    const catTitle = currentLang === 'en' ? (CAT_LABEL_EN[cat.id] || cat.label) : cat.label;
+    const ownedWord = currentLang === 'en' ? 'Owned' : 'Куплено';
+    div.innerHTML = `<span>${catTitle} (${ownedWord}: ${ownedCount}/${PARTS[cat.id].length})</span><b>${trPartText(p.name)}</b><small>${p.price.toLocaleString('ru-RU')} ₽</small>`;
     sysGridEl.appendChild(div);
   });
 
@@ -2013,9 +2110,195 @@ function animate() {
   if (moving) rafId = requestAnimationFrame(animate);
 }
 
+// ================= Interface Language Switcher (RU / EN) =================
+const PC_I18N = {
+  ru: {
+    title: 'MONOLITH SYSTEMS — 3D Инженерная Лаборатория ПК',
+    langBtn: 'EN',
+    reset: 'Сброс',
+    powerOn: 'Питание',
+    powerOff: 'Выкл',
+    glass: 'Стекло',
+    desktop: 'Рабочий стол',
+    statLabels: ['Баланс', 'Мощность', 'Цена ПК'],
+    railLabel: 'Камера',
+    views: { desk: 'Стол', pc: 'Корпус', inside: 'Внутри', gpu: 'Видеокарта', top: 'Сверху', monitor: 'Монитор' },
+    teleLabels: ['CPU', 'GPU', 'Ранг', 'Майнинг'],
+    shopTitle: 'Магазин ПК',
+    searchPh: 'Поиск: RTX 5090, Ryzen...',
+    ownedBtn: 'Мои',
+    fixBtn: 'Подобрать',
+    cta: 'Заработать: Майнинг и Игры',
+    osExit: 'К 3D столу',
+    apps: { mining: 'Майнинг', games: 'Игры', bench: 'Бенчмарк', rank: 'Рейтинг', system: 'Система', rgb: 'RGB' },
+    miningStart: 'Запустить майнинг',
+    miningStop: 'Остановить майнинг',
+    resetTitle: 'Полный сброс прогресса',
+    resetDesc: 'Все деньги, заработок и купленные комплектующие будут удалены. Вы начнёте заново со стартовым ПК и 25 000 ₽.',
+    resetCancel: 'Отмена',
+    resetConfirm: 'Да, сбросить всё',
+  },
+  en: {
+    title: 'MONOLITH SYSTEMS — 3D PC Engineering Lab',
+    langBtn: 'RU',
+    reset: 'Reset',
+    powerOn: 'Power',
+    powerOff: 'Off',
+    glass: 'Glass',
+    desktop: 'Desktop',
+    statLabels: ['Balance', 'Power', 'PC Price'],
+    railLabel: 'Camera',
+    views: { desk: 'Desk', pc: 'Case', inside: 'Inside', gpu: 'GPU', top: 'Top', monitor: 'Monitor' },
+    teleLabels: ['CPU', 'GPU', 'Tier', 'Mining'],
+    shopTitle: 'PC Shop',
+    searchPh: 'Search: RTX 5090, Ryzen...',
+    ownedBtn: 'Owned',
+    fixBtn: 'Auto-Fix',
+    cta: 'Earn: Mining & Games',
+    osExit: '3D Desk',
+    apps: { mining: 'Mining', games: 'Games', bench: 'Benchmark', rank: 'Ranks', system: 'System', rgb: 'RGB' },
+    miningStart: 'Start Mining',
+    miningStop: 'Stop Mining',
+    resetTitle: 'Full Progress Reset',
+    resetDesc: 'All money, earnings, and purchased hardware will be deleted. You will restart with the starter PC and 25,000 ₽.',
+    resetCancel: 'Cancel',
+    resetConfirm: 'Yes, Reset All',
+  },
+};
+
+const btnLang = document.getElementById('btn-lang');
+function applyPcLanguage(lang) {
+  currentLang = lang === 'en' ? 'en' : 'ru';
+  localStorage.setItem('monolith_lang', currentLang);
+  document.documentElement.lang = currentLang;
+  const t = PC_I18N[currentLang];
+  document.title = t.title;
+  if (btnLang) btnLang.textContent = t.langBtn;
+  const resetTop = document.getElementById('btn-reset-top');
+  if (resetTop) resetTop.textContent = t.reset;
+  btnPower.textContent = state.powerOn ? t.powerOn : t.powerOff;
+  btnGlass.textContent = t.glass;
+  const deskBtn = document.getElementById('btn-desktop');
+  if (deskBtn) deskBtn.textContent = t.desktop;
+
+  const chips = document.querySelectorAll('.top-stats .stat-chip .stat-label');
+  if (chips[0]) chips[0].childNodes[0].textContent = `${t.statLabels[0]} `;
+  if (chips[1]) chips[1].textContent = t.statLabels[1];
+  if (chips[2]) chips[2].textContent = t.statLabels[2];
+
+  const railLbl = document.querySelector('.rail-label');
+  if (railLbl) railLbl.textContent = t.railLabel;
+  document.querySelectorAll('.view-btn').forEach((b, i) => {
+    const lbl = t.views[b.dataset.view];
+    if (lbl) b.innerHTML = `<i>0${i + 1}</i>${lbl}`;
+  });
+  document.querySelectorAll('.telemetry .tele-item span').forEach((el, i) => {
+    if (t.teleLabels[i]) el.textContent = t.teleLabels[i];
+  });
+  const shopT = document.querySelector('.builder-title');
+  if (shopT) shopT.textContent = t.shopTitle;
+  if (partSearch) partSearch.placeholder = t.searchPh;
+  if (btnFilterOwned) btnFilterOwned.textContent = t.ownedBtn;
+  if (compatFixBtn) compatFixBtn.textContent = t.fixBtn;
+  const ctaBtn = document.getElementById('btn-test-cta');
+  if (ctaBtn) ctaBtn.textContent = t.cta;
+
+  const osExit = document.getElementById('os-exit-btn');
+  if (osExit) osExit.textContent = t.osExit;
+  document.querySelectorAll('.os-app-btn').forEach((b) => {
+    const sp = b.querySelector('span:last-child');
+    if (sp && t.apps[b.dataset.app]) sp.textContent = t.apps[b.dataset.app];
+  });
+  if (btnToggleMining) btnToggleMining.textContent = state.miningOn ? t.miningStop : t.miningStart;
+
+  // Full MONOLITH OS panes translation
+  const en = currentLang === 'en';
+  const osBalPill = document.querySelector('.os-balance-pill');
+  if (osBalPill) osBalPill.childNodes[0].textContent = en ? 'Balance: ' : 'Баланс: ';
+
+  const setPaneHead = (pane, h2, p) => {
+    const el = document.querySelector(`.os-pane[data-pane="${pane}"] .pane-head`);
+    if (!el) return;
+    const h = el.querySelector('h2'); if (h && h2) h.textContent = h2;
+    const sub = el.querySelector('p'); if (sub && p) sub.textContent = p;
+  };
+  setPaneHead('mining', 'MONOLITH Compute Miner', en ? 'Earn money in real time — income scales with GPU, CPU & cooling' : 'Добывайте деньги в реальном времени — доход зависит от GPU, CPU и охлаждения');
+  setPaneHead('games', en ? 'Games, Streams & Cyber-Aim' : 'Игры, Стримы и Кибер-Аим', en ? 'Higher PC FPS means bigger rewards for every click and stream!' : 'Чем выше FPS вашего ПК — тем больше денег приносит каждый клик и стрим!');
+  setPaneHead('bench', en ? 'Stress Test & Benchmark' : 'Стресс-тест и Бенчмарк', en ? 'Verify CPU, GPU and cooling stability under 100% load' : 'Проверка стабильности CPU, GPU и охлаждения под 100% нагрузкой');
+  setPaneHead('rank', en ? 'Global Build Leaderboard' : 'Глобальный рейтинг сборок', null);
+  setPaneHead('system', en ? 'System Passport & Inventory' : 'Паспорт системы и инвентарь', en ? 'Every purchased part stays yours forever — swap freely anytime' : 'Все купленные детали остаются у вас навсегда — менять их можно бесплатно');
+  setPaneHead('rgb', 'MONOLITH Light Sync', en ? 'Sync RGB lighting across case, fans, GPU, RAM and desk' : 'Синхронизация подсветки корпуса, кулеров, видеокарты, ОЗУ и рабочего стола');
+
+  const coinBtns = document.querySelectorAll('#coin-row .coin-btn');
+  const coinTxt = en
+    ? ['Kaspa (KAS) · Stable', 'Ethereum AI · +15% hotter', 'GPU Render Farm · +30% load']
+    : ['Kaspa (KAS) · Стабильный', 'Ethereum AI · +15% жарче', 'GPU Render Farm · +30% нагрузка'];
+  coinBtns.forEach((b, i) => { if (coinTxt[i]) b.textContent = coinTxt[i]; });
+
+  const mCards = document.querySelectorAll('.os-pane[data-pane="mining"] .metric-card span');
+  const mLabels = en ? ['Hashrate', 'Income', 'CPU/GPU Temp', 'Total Mined'] : ['Хешрейт', 'Доход', 'Темп. CPU/GPU', 'Добыто всего'];
+  mCards.forEach((el, i) => { if (mLabels[i]) el.textContent = mLabels[i]; });
+
+  const bCards = document.querySelectorAll('.os-pane[data-pane="bench"] .metric-card span');
+  const bLabels = en ? ['CPU Temp', 'GPU Temp', 'Power Draw', 'Score'] : ['CPU Темп.', 'GPU Темп.', 'Потребление', 'Оценка'];
+  bCards.forEach((el, i) => { if (bLabels[i]) el.textContent = bLabels[i]; });
+
+  const ocSpan = document.querySelector('.oc-head span');
+  if (ocSpan) ocSpan.textContent = en ? '🔥 CPU / GPU Overclocking' : '🔥 Разгон CPU / GPU (Overclocking)';
+  const ocSmall = document.querySelector('.oc-box small');
+  if (ocSmall) ocSmall.textContent = en ? 'Boosts FPS, hashrate & score, while increasing heat and wattage' : 'Повышает FPS, хешрейт и балл, но усиливает нагрев и потребление Вт';
+  const benchBtn = document.getElementById('btn-run-bench');
+  if (benchBtn) benchBtn.textContent = en ? 'Run Benchmark' : 'Запустить тест';
+  const benchSt = document.getElementById('bench-status');
+  if (benchSt && !benchTimer) benchSt.textContent = en ? 'Click "Run Benchmark" to test cooling and build score' : 'Нажмите «Запустить тест», чтобы проверить охлаждение и балл сборки';
+
+  const aimB = document.querySelector('.aim-header b');
+  if (aimB) aimB.textContent = en ? 'Cyber-Aim (Earn per hit)' : 'Кибер-Аим (Заработок за попадания)';
+  const aimPlay = document.getElementById('btn-start-aim');
+  if (aimPlay && !aimInterval) aimPlay.textContent = en ? 'Play (15s)' : 'Играть (15с)';
+  const aimPh = document.getElementById('aim-placeholder');
+  if (aimPh) aimPh.textContent = en ? 'Click "Play (15s)" and hit targets to quickly earn money for your next GPU!' : 'Нажмите «Играть (15с)» и кликайте по мишеням, чтобы быстро заработать на новую видеокарту!';
+
+  const rankInput = document.getElementById('rank-nick');
+  if (rankInput) rankInput.placeholder = en ? 'Your nickname (e.g. ProBuilder)' : 'Ваш никнейм (например: ProBuilder)';
+  const rankBtn = document.getElementById('btn-publish-rank');
+  if (rankBtn) rankBtn.textContent = en ? 'Publish Build' : 'Опубликовать сборку';
+
+  const copyBtn = document.getElementById('btn-copy-build');
+  if (copyBtn) copyBtn.textContent = en ? 'Copy Build' : 'Скопировать';
+  const resetSave = document.getElementById('btn-reset-save');
+  if (resetSave) resetSave.textContent = en ? 'Reset Progress' : 'Сброс прогресса';
+  const sellLbl = document.querySelector('.sell-section .section-label');
+  if (sellLbl) sellLbl.textContent = en ? 'Spare Owned Parts (sell for 70% refund)' : 'Купленные запасные детали (можно продать за 70%)';
+
+  const osGlass = document.getElementById('os-toggle-glass');
+  if (osGlass) osGlass.textContent = en ? 'Open / Close Glass Panel' : 'Открыть / закрыть стекло';
+  const osReboot = document.getElementById('os-reboot-btn');
+  if (osReboot) osReboot.textContent = en ? 'Reboot PC' : 'Перезагрузить ПК';
+
+  const rmH3 = document.querySelector('#reset-modal h3');
+  if (rmH3) rmH3.textContent = t.resetTitle;
+  const rmP = document.querySelector('#reset-modal p');
+  if (rmP) rmP.textContent = t.resetDesc;
+  const rmC = document.getElementById('reset-cancel');
+  if (rmC) rmC.textContent = t.resetCancel;
+  const rmOk = document.getElementById('reset-confirm');
+  if (rmOk) rmOk.textContent = t.resetConfirm;
+
+  renderCatTabs();
+  renderPartsList();
+  updateStatsUI();
+  renderOsSystem();
+  drawMonitorScreen();
+}
+if (btnLang) {
+  btnLang.addEventListener('click', () => applyPcLanguage(currentLang === 'ru' ? 'en' : 'ru'));
+}
+
 // ================= Init =================
 renderCatTabs();
 refreshAll();
+if (currentLang === 'en') applyPcLanguage('en');
 goToView('desk', 0.01);
 initBackend();
 wake();
