@@ -548,7 +548,7 @@ function drawMonitorScreen() {
   ctx.fillStyle = 'rgba(226,232,240,0.68)';
   ctx.font = '600 11px Manrope, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('Кликните по монитору, чтобы открыть Майнинг, Игры и Бенчмарк', w / 2, h - 18);
+  ctx.fillText(en ? 'Click monitor to open Mining, Games & Benchmark' : 'Кликните по монитору, чтобы открыть Майнинг, Игры и Бенчмарк', w / 2, h - 18);
   screenTex.needsUpdate = true;
 }
 
@@ -1136,7 +1136,7 @@ function trPartText(str) {
   return str
     .replace(/\b(\d+)\s*яд(?:ер|ра|ро)\b/gi, '$1 cores')
     .replace(/\b(\d+)\s*поток(?:ов|а)?\b/gi, '$1 threads')
-    .replace(/(\d+)\s*шт\b/gi, '$1 pcs')
+    .replace(/(\d+)\s*шт/gi, '$1 pcs')
     .replace(/(\d+)\s*мм\b/gi, '$1mm')
     .replace(/\bГГц\b/g, 'GHz')
     .replace(/\bМТ\/с\b/g, 'MT/s')
@@ -1203,6 +1203,60 @@ function trPartText(str) {
     .replace(/Народный хит/gi, 'Best value')
     .replace(/Легенда игр/gi, 'Gaming legend')
     .replace(/Топ для FPS/gi, 'Top FPS leader');
+}
+
+function getPartDescEn(cat, item) {
+  if (cat === 'case') {
+    const style = item.woodFront ? 'Walnut Wood Front' : item.glassFront ? 'Panoramic Tempered Glass' : 'High-Airflow Mesh';
+    return `${style} · Airflow ${item.airflow} · ${item.watts}W`;
+  }
+  if (cat === 'mobo') {
+    return `Socket ${item.socket} · ${item.rgbAccent ? 'ARGB Sync · ' : ''}${item.watts}W`;
+  }
+  if (cat === 'cpu') {
+    const clk = (item.clock || '').replace('ГГц', 'GHz');
+    return `Socket ${item.socket} · ${item.cores}C / ${item.threads}T · ${clk} · ${item.watts}W`;
+  }
+  if (cat === 'cooler') {
+    const kind = item.type === 'custom-loop' ? 'Custom Water Loop' : item.type.startsWith('aio') ? 'AIO Liquid Cooler' : item.type === 'box' ? 'Stock Air Cooler' : 'Tower Air Cooler';
+    return `${kind} · Cooling ${item.coolingPower} · ${item.watts}W`;
+  }
+  if (cat === 'gpu') {
+    const vram = (item.vram || '').replace('ГБ', 'GB');
+    return `${vram} VRAM · ${item.fans} ${item.fans === 1 ? 'Fan' : 'Fans'} · ${item.hashRate} MH/s · ${item.watts}W`;
+  }
+  if (cat === 'ram') {
+    const spd = (item.speed || '').replace('МТ/с', 'MT/s');
+    return `${item.sticks}×${Math.round(item.gb / item.sticks)}GB (${item.gb}GB) · ${spd}${item.rgb ? ' · RGB' : ''}`;
+  }
+  if (cat === 'ssd') {
+    const cap = (item.tb || '').replace('ГБ', 'GB').replace('ТБ', 'TB');
+    const spd = (item.speed || '').replace('МБ/с', 'MB/s');
+    return `${cap} Storage · Up to ${spd}`;
+  }
+  if (cat === 'psu') {
+    return `${item.capacity}W · ${item.rating}${item.oled ? ' · Live OLED Wattmeter' : ''}`;
+  }
+  if (cat === 'fans') {
+    return `${item.count}× 120mm Fans · Airflow +${item.airflowBonus}${item.rgb ? ' · ARGB' : ''}`;
+  }
+  if (cat === 'cables') {
+    return item.rgb ? 'Addressable 3D ARGB Power Cables' : item.price === 0 ? 'Standard Factory PSU Cables' : 'Custom Braided Sleeved Cable Kit';
+  }
+  if (cat === 'monitor') {
+    return `${item.curved ? 'Curved Ultrawide' : 'Flat Display'} · Game & Stream Income ×${item.bonus.toFixed(2)}`;
+  }
+  if (cat === 'keyboard') {
+    return `${item.rgb ? 'RGB Backlit' : 'Standard'} Keyboard · Game Income ×${item.bonus.toFixed(2)}`;
+  }
+  if (cat === 'mouse') {
+    return `${item.holes ? 'Ultralight Shell' : 'Ergonomic'} Mouse${item.rgb ? ' · RGB' : ''} · Aim Income ×${item.bonus.toFixed(2)}`;
+  }
+  if (cat === 'mousepad') {
+    const surf = item.glass ? 'Tempered Glass Surface' : item.rgb ? 'Cloth + Perimeter RGB' : 'Pro Cloth Surface';
+    return `${surf} · Game Income ×${item.bonus.toFixed(2)}`;
+  }
+  return trPartText(item.desc);
 }
 
 function renderCatTabs() {
@@ -1290,7 +1344,7 @@ function renderPartsList() {
         <span class="part-name">${trPartText(item.name)}</span>
         <span class="part-status ${statusCls}">${statusText}</span>
       </div>
-      <div class="part-desc">${trPartText(item.desc)}</div>
+      <div class="part-desc">${currentLang === 'en' ? getPartDescEn(state.activeCat, item) : item.desc}</div>
       ${badges.length ? `<div class="part-badges">${badges.join('')}</div>` : ''}
     `;
     card.addEventListener('click', () => handlePartClick(state.activeCat, item));
@@ -1304,7 +1358,7 @@ function renderRgbDots() {
     const d = document.createElement('button');
     d.className = `rgb-dot${state.rgbKey === key ? ' active' : ''}`;
     d.style.setProperty('--c', t.css);
-    d.title = t.name;
+    d.title = currentLang === 'en' ? (RGB_NAME_EN[key] || t.name) : t.name;
     d.addEventListener('click', () => {
       state.rgbKey = key;
       persist();
@@ -1325,7 +1379,7 @@ function updateStatsUI() {
   const t = getLiveTemps();
   teleCpu.textContent = state.powerOn ? `${t.cpu}°C` : 'OFF';
   teleGpu.textContent = state.powerOn ? `${t.gpu}°C` : 'OFF';
-  teleTier.textContent = evalData.canBoot ? evalData.tier : 'ОШИБКА';
+  teleTier.textContent = evalData.canBoot ? evalData.tier : (currentLang === 'en' ? 'ERROR' : 'ОШИБКА');
   teleHash.textContent = evalData.canBoot ? `${evalData.hashRate} MH/s` : '—';
 
   const errIssue = evalData.issues.find((i) => i.severity === 'error');
@@ -1368,7 +1422,7 @@ function refreshAll() {
 function setPower(on) {
   state.powerOn = on;
   btnPower.classList.toggle('on', on);
-  btnPower.textContent = on ? 'Питание' : 'Выкл';
+  btnPower.textContent = currentLang === 'en' ? (on ? 'Power' : 'Off') : (on ? 'Питание' : 'Выкл');
   if (!on && state.miningOn) stopMining();
   updateStatsUI();
   syncRgbMaterials();
@@ -1442,13 +1496,14 @@ function openVirtualDesktop() {
   clearBootTimers();
 
   const p = evalData.parts;
+  const en = currentLang === 'en';
   const lines = [
-    { text: `MONOLITH UEFI v6.0 · Плата ${p.mobo.name} (${p.mobo.socket})...`, cls: '' },
-    { text: `CPU: ${p.cpu.name} (${p.cpu.cores}C/${p.cpu.threads}T) — ${p.cpu.socket === p.mobo.socket ? 'OK' : 'ОШИБКА СОКЕТА!'}`, cls: p.cpu.socket === p.mobo.socket ? 'ok' : 'err' },
-    { text: `COOLER: ${p.cooler.name} (Мощность ${p.cooler.coolingPower}) — OK`, cls: 'ok' },
+    { text: `MONOLITH UEFI v6.0 · ${en ? 'Board' : 'Плата'} ${p.mobo.name} (${p.mobo.socket})...`, cls: '' },
+    { text: `CPU: ${p.cpu.name} (${p.cpu.cores}C/${p.cpu.threads}T) — ${p.cpu.socket === p.mobo.socket ? 'OK' : (en ? 'SOCKET ERROR!' : 'ОШИБКА СОКЕТА!')}`, cls: p.cpu.socket === p.mobo.socket ? 'ok' : 'err' },
+    { text: `COOLER: ${p.cooler.name} (${en ? 'Cooling' : 'Мощность'} ${p.cooler.coolingPower}) — OK`, cls: 'ok' },
     { text: `GPU: ${p.gpu.name} (${p.gpu.hashRate} MH/s) — PCIe OK`, cls: 'ok' },
-    { text: `RAM: ${p.ram.name} (${p.ram.gb} ГБ) · SSD: ${p.ssd.name} — OK`, cls: 'ok' },
-    { text: `PSU: ${p.psu.name} (${p.psu.capacity} Вт / Нагрузка ${evalData.totalWatts} Вт) — ${p.psu.capacity >= evalData.totalWatts + 40 ? 'OK' : 'НЕХВАТКА ПИТАНИЯ!'}`, cls: p.psu.capacity >= evalData.totalWatts + 40 ? 'ok' : 'err' },
+    { text: `RAM: ${p.ram.name} (${p.ram.gb} ${en ? 'GB' : 'ГБ'}) · SSD: ${p.ssd.name} — OK`, cls: 'ok' },
+    { text: `PSU: ${p.psu.name} (${p.psu.capacity}${en ? 'W / Load ' : ' Вт / Нагрузка '}${evalData.totalWatts}${en ? 'W' : ' Вт'}) — ${p.psu.capacity >= evalData.totalWatts + 40 ? 'OK' : (en ? 'INSUFFICIENT POWER!' : 'НЕХВАТКА ПИТАНИЯ!')}`, cls: p.psu.capacity >= evalData.totalWatts + 40 ? 'ok' : 'err' },
   ];
 
   lines.forEach((ln, i) => {
@@ -1530,11 +1585,12 @@ function pushMiningLog(text, cls = '') {
 function updateMiningPaneUI() {
   const income = Math.round(evalData.miningPerSec * state.coinMult);
   const t = getLiveTemps();
+  const en = currentLang === 'en';
   mHash.textContent = `${Math.round(evalData.hashRate * state.coinMult)} MH/s`;
-  mIncome.textContent = `+${income.toLocaleString('ru-RU')} ₽/с`;
+  mIncome.textContent = `+${income.toLocaleString('ru-RU')} ₽/${en ? 's' : 'с'}`;
   mTemps.textContent = `${t.cpu}° / ${t.gpu}°`;
   mEarned.textContent = `${Math.round(state.earnedTotal).toLocaleString('ru-RU')} ₽`;
-  btnToggleMining.textContent = state.miningOn ? 'Остановить майнинг' : 'Запустить майнинг';
+  btnToggleMining.textContent = state.miningOn ? (en ? 'Stop Mining' : 'Остановить майнинг') : (en ? 'Start Mining' : 'Запустить майнинг');
   btnToggleMining.className = state.miningOn ? 'os-btn mining-on' : 'os-btn primary';
 }
 
@@ -1600,8 +1656,15 @@ document.querySelectorAll('.res-btn').forEach((btn) => {
 });
 
 function renderOsGames() {
-  aimRewardInfo.textContent = `+${evalData.gameClickReward.toLocaleString('ru-RU')} ₽ за мишень (зависит от CS2: ${evalData.games[1].fps} FPS)`;
-  streamValEl.textContent = evalData.streamReward.toLocaleString('ru-RU');
+  const en = currentLang === 'en';
+  aimRewardInfo.textContent = en
+    ? `+${evalData.gameClickReward.toLocaleString('ru-RU')} ₽ per target (scales with CS2: ${evalData.games[1].fps} FPS)`
+    : `+${evalData.gameClickReward.toLocaleString('ru-RU')} ₽ за мишень (зависит от CS2: ${evalData.games[1].fps} FPS)`;
+  if (!streamBusy && streamBtn) {
+    streamBtn.innerHTML = `${en ? 'Stream' : 'Стрим'} (+<span id="stream-val">${evalData.streamReward.toLocaleString('ru-RU')}</span> ₽)`;
+  } else if (streamValEl) {
+    streamValEl.textContent = evalData.streamReward.toLocaleString('ru-RU');
+  }
 
   const mult = state.resolution === '1080p' ? 1.32 : state.resolution === '4k' ? 0.68 : 1.0;
   gamesListEl.innerHTML = '';
@@ -1757,7 +1820,7 @@ function renderOsSystem() {
     });
   });
   if (spareCount === 0) {
-    sellListEl.innerHTML = '<div style="font-size:11.5px;color:var(--muted)">Нет запасных деталей — все купленные детали сейчас установлены в ПК</div>';
+    sellListEl.innerHTML = `<div style="font-size:11.5px;color:var(--muted)">${currentLang === 'en' ? 'No spare parts — all owned hardware is currently installed in your PC' : 'Нет запасных деталей — все купленные детали сейчас установлены в ПК'}</div>`;
   }
 }
 
@@ -1932,7 +1995,7 @@ function renderOsRgb() {
   Object.entries(RGB_THEMES).forEach(([key, t]) => {
     const btn = document.createElement('button');
     btn.className = `os-rgb-card${state.rgbKey === key ? ' active' : ''}`;
-    btn.innerHTML = `<span class="os-rgb-swatch" style="--c:${t.css}"></span><span>${t.name}</span>`;
+    btn.innerHTML = `<span class="os-rgb-swatch" style="--c:${t.css}"></span><span>${currentLang === 'en' ? (RGB_NAME_EN[key] || t.name) : t.name}</span>`;
     btn.addEventListener('click', () => {
       state.rgbKey = key;
       persist();
@@ -1950,12 +2013,13 @@ let chartCpuPts = [], chartGpuPts = [];
 function resetBenchUI() {
   stopBenchmark();
   const t = getLiveTemps();
+  const en = currentLang === 'en';
   bCpuT.textContent = `${t.cpu}°C`;
   bGpuT.textContent = `${t.gpu}°C`;
-  bWatts.textContent = `${Math.round(evalData.totalWatts * 0.3)} Вт`;
+  bWatts.textContent = `${Math.round(evalData.totalWatts * 0.3)} ${en ? 'W' : 'Вт'}`;
   bScore.textContent = '—';
   benchFill.style.width = '0%';
-  benchStatus.textContent = 'Нажмите «Запустить тест», чтобы проверить охлаждение и балл сборки';
+  benchStatus.textContent = en ? 'Click "Run Benchmark" to test cooling and build score' : 'Нажмите «Запустить тест», чтобы проверить охлаждение и балл сборки';
   chartCpuPts = []; chartGpuPts = [];
   drawBenchChart();
 }
@@ -2287,9 +2351,26 @@ function applyPcLanguage(lang) {
 
   renderCatTabs();
   renderPartsList();
+  renderRgbDots();
   updateStatsUI();
+  updateMiningPaneUI();
+  renderOsGames();
   renderOsSystem();
+  renderOsRgb();
   drawMonitorScreen();
+  if (miningLog && miningLog.children.length === 1) {
+    miningLog.children[0].textContent = en
+      ? 'Ready to mine. Runs in the background while you shop for parts!'
+      : 'Готов к майнингу. Работает даже в фоне, когда вы покупаете детали!';
+  }
+  if (!benchTimer && bWatts) {
+    bWatts.textContent = `${Math.round(evalData.totalWatts * 0.3)} ${en ? 'W' : 'Вт'}`;
+  }
+  if (backendStatusText) {
+    if (backendOnline) backendStatusText.textContent = en ? '● Backend Connected: MONOLITH SQLite3 REST API' : '● Бэкенд подключён: MONOLITH SQLite3 REST API';
+    else if (location.hostname.endsWith('github.io')) backendStatusText.textContent = en ? 'GitHub Pages Mode · Local Save Active' : 'Режим GitHub Pages · Локальное сохранение активно';
+    else backendStatusText.textContent = en ? 'Local Mode · Run python server.py for SQLite backend' : 'Локальный режим · Запустите python server.py для SQLite бэкенда';
+  }
 }
 if (btnLang) {
   btnLang.addEventListener('click', () => applyPcLanguage(currentLang === 'ru' ? 'en' : 'ru'));
