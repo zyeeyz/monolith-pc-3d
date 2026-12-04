@@ -1,7 +1,7 @@
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { CATEGORIES, PARTS, STARTER_BUILD, RGB_THEMES, getPart, evaluateBuild } from './parts.js?v=8';
+import * as THREE from './three.module.js';
+import { OrbitControls } from './OrbitControls.js';
+import { RoomEnvironment } from './RoomEnvironment.js';
+import { CATEGORIES, PARTS, STARTER_BUILD, RGB_THEMES, getPart, evaluateBuild } from './parts.js?v=9';
 
 // ================= Persistent Economy + Hybrid SQLite Backend Sync =================
 const SAVE_KEY = 'aero_pc_tycoon_v1';
@@ -112,25 +112,42 @@ scene.fog = new THREE.Fog(0x080a0f, 5.5, 13);
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.05, 30);
 camera.position.set(0.35, 0.92, 2.35);
 
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  powerPreference: 'high-performance',
-  stencil: false,
-});
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    powerPreference: 'high-performance',
+    stencil: false,
+  });
+} catch {
+  renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'default' });
+}
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(DPR);
 renderer.shadowMap.enabled = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.08;
 container.appendChild(renderer.domElement);
 
-const pmrem = new THREE.PMREMGenerator(renderer);
-const roomEnv = new RoomEnvironment();
-scene.environment = pmrem.fromScene(roomEnv, 0.04).texture;
-scene.environmentIntensity = 0.95;
-roomEnv.dispose();
-pmrem.dispose();
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  wake();
+});
 
+try {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const roomEnv = new RoomEnvironment();
+  scene.environment = pmrem.fromScene(roomEnv, 0.04).texture;
+  scene.environmentIntensity = 0.95;
+  roomEnv.dispose();
+  pmrem.dispose();
+} catch {
+  scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+}
+
+scene.add(new THREE.HemisphereLight(0xeef4ff, 0x1a1c24, 0.45));
 const keyLight = new THREE.DirectionalLight(0xeaf2ff, 1.25);
 keyLight.position.set(2.5, 4.2, 3.0);
 scene.add(keyLight);
