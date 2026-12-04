@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { CATEGORIES, PARTS, STARTER_BUILD, RGB_THEMES, getPart, evaluateBuild } from './parts.js?v=7';
+import { CATEGORIES, PARTS, STARTER_BUILD, RGB_THEMES, getPart, evaluateBuild } from './parts.js?v=8';
 
 // ================= Persistent Economy + Hybrid SQLite Backend Sync =================
 const SAVE_KEY = 'aero_pc_tycoon_v1';
@@ -1352,6 +1352,15 @@ document.getElementById('os-reboot-btn').addEventListener('click', openVirtualDe
 document.getElementById('os-toggle-glass').addEventListener('click', () => {
   setGlassOpen(!state.glassOpen);
   showToast(state.glassOpen ? 'Стекло корпуса открыто' : 'Стекло корпуса закрыто');
+});
+osOverlay.addEventListener('click', (e) => {
+  if (e.target === osOverlay) closeVirtualDesktop();
+});
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (!resetModal.classList.contains('hidden')) resetModal.classList.add('hidden');
+    else if (!osOverlay.classList.contains('hidden')) closeVirtualDesktop();
+  }
 });
 
 // App Tabs
