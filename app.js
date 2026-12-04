@@ -1,7 +1,7 @@
 import * as THREE from './three.module.js';
 import { OrbitControls } from './OrbitControls.js';
 import { RoomEnvironment } from './RoomEnvironment.js';
-import { CATEGORIES, PARTS, STARTER_BUILD, RGB_THEMES, getPart, evaluateBuild } from './parts.js?v=9';
+import { CATEGORIES, PARTS, STARTER_BUILD, RGB_THEMES, getPart, evaluateBuild } from './parts.js?v=10';
 
 // ================= Persistent Economy + Hybrid SQLite Backend Sync =================
 const SAVE_KEY = 'aero_pc_tycoon_v1';
@@ -235,6 +235,10 @@ const mouseGroup = new THREE.Group();
 mouseGroup.position.set(0.11, 0.026, 0.17);
 deskGroup.add(mouseGroup);
 
+const matGroup = new THREE.Group();
+matGroup.position.set(-0.22, 0.023, 0.14);
+deskGroup.add(matGroup);
+
 const deskRgbMat = new THREE.MeshStandardMaterial({
   color: 0xd97757, emissive: 0xd97757, emissiveIntensity: 2.0, roughness: 0.2,
 });
@@ -259,7 +263,6 @@ function buildDeskEnvironment() {
   });
 
   box(2.55, 0.014, 0.014, deskRgbMat, 0.08, 0.015, -0.54, deskGroup);
-  box(1.16, 0.005, 0.48, new THREE.MeshStandardMaterial({ color: 0x0c0e13, roughness: 0.9 }), -0.22, 0.023, 0.14, deskGroup);
 
   // Studio Reference Speakers with copper driver cones (left & right of monitor)
   const spkBody = new THREE.MeshStandardMaterial({ color: 0x12141a, roughness: 0.42, metalness: 0.5 });
@@ -408,6 +411,36 @@ function rebuildPeripherals3D() {
   }
   if (ms.rgb) {
     box(0.044, 0.005, 0.008, deskRgbMat, 0, 0.008, 0.054, mouseGroup);
+  }
+}
+
+function rebuildDeskMat3D() {
+  disposeGroup(matGroup);
+  const mp = evalData.parts.mousepad;
+  const w = mp.width || 1.12;
+  const d = mp.depth || 0.46;
+  const h = mp.glass ? 0.006 : 0.005;
+
+  const matSurface = new THREE.MeshStandardMaterial({
+    color: mp.color,
+    roughness: mp.glass ? 0.12 : 0.92,
+    metalness: mp.glass ? 0.25 : 0.04,
+  });
+  box(w, h, d, matSurface, 0, 0, 0, matGroup);
+
+  if (mp.rgb) {
+    const t = 0.006;
+    box(w + t * 2, h + 0.001, t, deskRgbMat, 0, 0, -d / 2 - t / 2, matGroup);
+    box(w + t * 2, h + 0.001, t, deskRgbMat, 0, 0, d / 2 + t / 2, matGroup);
+    box(t, h + 0.001, d, deskRgbMat, -w / 2 - t / 2, 0, 0, matGroup);
+    box(t, h + 0.001, d, deskRgbMat, w / 2 + t / 2, 0, 0, matGroup);
+  } else if (mp.glass) {
+    const bevelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.18, metalness: 0.65 });
+    const t = 0.004;
+    box(w + t * 2, h * 0.8, t, bevelMat, 0, -0.0005, -d / 2 - t / 2, matGroup);
+    box(w + t * 2, h * 0.8, t, bevelMat, 0, -0.0005, d / 2 + t / 2, matGroup);
+    box(t, h * 0.8, d, bevelMat, -w / 2 - t / 2, -0.0005, 0, matGroup);
+    box(t, h * 0.8, d, bevelMat, w / 2 + t / 2, -0.0005, 0, matGroup);
   }
 }
 
@@ -561,8 +594,8 @@ function disposeGroup(group) {
     child.traverse((o) => {
       if (o.isMesh) {
         o.geometry?.dispose();
-        if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose());
-        else o.material?.dispose();
+        if (Array.isArray(o.material)) o.material.forEach((m) => { if (m && m !== deskRgbMat) m.dispose(); });
+        else if (o.material && o.material !== deskRgbMat) o.material.dispose();
       }
     });
   }
@@ -1093,7 +1126,7 @@ function renderCatTabs() {
       if (cat.id === 'gpu') goToView('gpu', 0.75);
       else if (cat.id === 'case' || cat.id === 'fans') goToView('pc', 0.75);
       else if (cat.id === 'monitor') goToView('monitor', 0.75);
-      else if (cat.id === 'keyboard' || cat.id === 'mouse') goToView('desk', 0.75);
+      else if (cat.id === 'keyboard' || cat.id === 'mouse' || cat.id === 'mousepad') goToView('desk', 0.75);
       else if (cat.id === 'cooler' || cat.id === 'ram' || cat.id === 'mobo' || cat.id === 'cables') goToView('inside', 0.75);
     });
     catTabs.appendChild(b);
@@ -1150,7 +1183,7 @@ function renderPartsList() {
       badges.push(`<span class="part-badge good">Охлаждение ${item.coolingPower}</span>`);
     } else if (state.activeCat === 'fans') {
       badges.push(`<span class="part-badge good">Поток +${item.airflowBonus}</span>`);
-    } else if (state.activeCat === 'monitor' || state.activeCat === 'keyboard' || state.activeCat === 'mouse') {
+    } else if (state.activeCat === 'monitor' || state.activeCat === 'keyboard' || state.activeCat === 'mouse' || state.activeCat === 'mousepad') {
       badges.push(`<span class="part-badge good">Доход в играх ×${item.bonus.toFixed(2)}</span>`);
     } else if (state.activeCat === 'psu') {
       const ok = item.capacity >= evalData.totalWatts + 40;
@@ -1227,6 +1260,7 @@ function refreshAll() {
   renderRgbDots();
   rebuildMonitor3D();
   rebuildPeripherals3D();
+  rebuildDeskMat3D();
   rebuildPC3D();
   updateMiningPaneUI();
   if (!osOverlay.classList.contains('hidden')) {

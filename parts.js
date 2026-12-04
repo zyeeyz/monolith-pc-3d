@@ -1,4 +1,4 @@
-// MONOLITH SYSTEMS — Ultimate World PC & Peripherals Catalog (13 categories, 150+ real components)
+// MONOLITH SYSTEMS — Ultimate World PC & Peripherals Catalog (14 categories, 210+ real components)
 
 export const CATEGORIES = [
   { id: 'case', label: 'Корпус', short: 'Корпус' },
@@ -14,6 +14,7 @@ export const CATEGORIES = [
   { id: 'monitor', label: 'Монитор', short: 'Монитор' },
   { id: 'keyboard', label: 'Клавиатура', short: 'Клава' },
   { id: 'mouse', label: 'Мышка', short: 'Мышь' },
+  { id: 'mousepad', label: 'Коврик', short: 'Коврик' },
 ];
 
 export const PARTS = {
@@ -96,20 +97,20 @@ export const PARTS = {
   ],
 
   cooler: [
-    { id: 'box-cooler', name: 'Stock Box Cooler', desc: 'Компактный алюминиевый боксовый кулер', price: 1500, type: 'box', color: 0x94a3b8, coolingPower: 52, watts: 4 },
-    { id: 'ag400', name: 'DeepCool AG400', desc: 'Компактная башня · 4 медные тепловые трубки', price: 2100, type: 'air-single', color: 0x8b95a5, coolingPower: 66, watts: 4 },
-    { id: 'id-se214', name: 'ID-COOLING SE-214-XT RGB', desc: 'Башенный кулер · 4 медные трубки · RGB-вентилятор', price: 2500, type: 'air-single', color: 0x222630, coolingPower: 71, watts: 5 },
-    { id: 'peerless-120', name: 'Thermalright Peerless Assassin 120 SE', desc: 'Народная легенда · 2 башни · 6 трубок', price: 4500, type: 'air-dual', color: 0x262932, coolingPower: 83, watts: 6 },
-    { id: 'ak620-digital', name: 'DeepCool AK620 Digital', desc: 'Двойная башня · 6 медных трубок · Цифровой экран °C', price: 8900, type: 'air-digital', color: 0x1e212a, coolingPower: 84, watts: 7 },
-    { id: 'darkrock-pro5', name: 'be quiet! Dark Rock Pro 5', desc: 'Бесшумная двойная башня · 7 тепловых трубок', price: 11900, type: 'air-dual', color: 0x14151a, coolingPower: 87, watts: 7 },
-    { id: 'arctic-240', name: 'Arctic Liquid Freezer III 240', desc: 'СЖО 240мм · 2 вентилятора · Тихая помпа', price: 13500, type: 'aio-240', color: 0x1a1d24, coolingPower: 90, watts: 14 },
-    { id: 'noctua-d15', name: 'Noctua NH-D15 Chromax.Black', desc: 'Супер-башня · 6 медных трубок · 2×140мм', price: 14900, type: 'air-dual', color: 0x181a20, coolingPower: 89, watts: 8 },
-    { id: 'silentloop-360', name: 'be quiet! Silent Loop 2 360', desc: 'СЖО 360мм · Бесшумная помпа + 3 Silent Wings', price: 18900, type: 'aio-square', color: 0x15171c, coolingPower: 94, watts: 16 },
-    { id: 'galahad-360', name: 'Lian Li Galahad II Trinity 360', desc: 'СЖО 360мм · Зеркальная помпа + 3 SL-Infinity', price: 22900, type: 'aio-round', color: 0x1a1d24, coolingPower: 96, watts: 18 },
-    { id: 'corsair-h150i', name: 'Corsair iCUE H150i ELITE LCD XT', desc: 'СЖО 360мм · Яркий IPS-дисплей + 3 AF120 RGB', price: 28900, type: 'aio-round', color: 0x161920, coolingPower: 97, watts: 18 },
-    { id: 'kraken-360', name: 'NZXT Kraken Elite 360 LCD', desc: 'СЖО 360мм · Круглый LCD-экран температуры + 3 RGB', price: 29900, type: 'aio-round', color: 0x181a20, coolingPower: 98, watts: 18 },
-    { id: 'ryujin-360', name: 'ASUS ROG Ryujin III 360 White', desc: 'Белая СЖО 360мм · Квадратный OLED-дисплей', price: 34500, type: 'aio-square', color: 0xdce2ea, coolingPower: 100, watts: 20 },
-    { id: 'ekwb-custom', name: 'EKWB Custom Water Loop', desc: 'Кастомная СЖО · Резервуар с жидкостью + жёсткие трубки', price: 69900, type: 'custom-loop', color: 0xd97757, coolingPower: 124, watts: 28 },
+    { id: 'box-cooler', name: 'Intel Laminar RM1', desc: 'Оригинальный боксовый кулер Intel (алюминий + медь)', price: 1190, type: 'box', color: 0x94a3b8, coolingPower: 52, watts: 4 },
+    { id: 'ag400', name: 'DeepCool AG400', desc: 'Компактная башня · 4 медные тепловые трубки · 220 Вт', price: 2190, type: 'air-single', color: 0x8b95a5, coolingPower: 66, watts: 4 },
+    { id: 'id-se214', name: 'ID-COOLING SE-214-XT ARGB', desc: 'Башенный кулер · 4 медные трубки · ARGB-вентилятор', price: 2490, type: 'air-single', color: 0x222630, coolingPower: 71, watts: 5 },
+    { id: 'peerless-120', name: 'Thermalright Peerless Assassin 120 SE', desc: 'Две башни · 6 тепловых трубок · 2×120мм', price: 4490, type: 'air-dual', color: 0x262932, coolingPower: 83, watts: 6 },
+    { id: 'ak620-digital', name: 'DeepCool AK620 Digital', desc: 'Двойная башня · 6 медных трубок · Цифровой экран °C', price: 8990, type: 'air-digital', color: 0x1e212a, coolingPower: 84, watts: 7 },
+    { id: 'darkrock-pro5', name: 'be quiet! Dark Rock Pro 5', desc: 'Бесшумная двойная башня · 7 тепловых трубок', price: 11990, type: 'air-dual', color: 0x14151a, coolingPower: 87, watts: 7 },
+    { id: 'arctic-240', name: 'Arctic Liquid Freezer III 240', desc: 'СЖО 240мм · 2 вентилятора · VRM-кулер на помпе', price: 12990, type: 'aio-240', color: 0x1a1d24, coolingPower: 90, watts: 14 },
+    { id: 'noctua-d15', name: 'Noctua NH-D15 chromax.black', desc: 'Супер-башня · 6 медных трубок · 2×140мм NF-A15', price: 14990, type: 'air-dual', color: 0x181a20, coolingPower: 89, watts: 8 },
+    { id: 'silentloop-360', name: 'be quiet! Silent Loop 2 360mm', desc: 'СЖО 360мм · 3× Silent Wings 3 PWM', price: 18990, type: 'aio-square', color: 0x15171c, coolingPower: 94, watts: 16 },
+    { id: 'galahad-360', name: 'Lian Li Galahad II Trinity SL-INF 360', desc: 'СЖО 360мм · 3 вентилятора SL-Infinity', price: 22990, type: 'aio-round', color: 0x1a1d24, coolingPower: 96, watts: 18 },
+    { id: 'corsair-h150i', name: 'Corsair iCUE H150i ELITE LCD XT', desc: 'СЖО 360мм · IPS-дисплей 2.1" + 3× AF120 RGB', price: 28990, type: 'aio-round', color: 0x161920, coolingPower: 97, watts: 18 },
+    { id: 'kraken-360', name: 'NZXT Kraken Elite 360 RGB', desc: 'СЖО 360мм · Круглый LCD-экран температуры + 3 RGB', price: 31990, type: 'aio-round', color: 0x181a20, coolingPower: 98, watts: 18 },
+    { id: 'ryujin-360', name: 'ASUS ROG Ryujin III 360 ARGB White', desc: 'Белая СЖО 360мм · 3.5" LCD-дисплей', price: 38990, type: 'aio-square', color: 0xdce2ea, coolingPower: 100, watts: 20 },
+    { id: 'ekwb-custom', name: 'EK-Quantum Power Kit D-RGB P360', desc: 'Кастомный комплект СЖО EKWB · Резервуар D5 + водоблок', price: 69990, type: 'custom-loop', color: 0xd97757, coolingPower: 124, watts: 28 },
   ],
 
   gpu: [
@@ -154,17 +155,17 @@ export const PARTS = {
   ],
 
   ram: [
-    { id: 'value-8', name: 'Kingston Value 8GB', desc: '1×8 ГБ · Базовая плашка для старта', price: 2900, gb: 8, sticks: 1, speed: '3200 МТ/с', color: 0x1f3a2e, rgb: false, score: 72, watts: 4 },
-    { id: 'crucial-16', name: 'Crucial Ballistix 16GB', desc: '2×8 ГБ · Двухканал для игр', price: 4900, gb: 16, sticks: 2, speed: '3600 МТ/с', color: 0x232730, rgb: false, score: 82, watts: 6 },
-    { id: 'vengeance-16', name: 'Corsair Vengeance RGB 16GB', desc: '2×8 ГБ · Классика с RGB-подсветкой', price: 6900, gb: 16, sticks: 2, speed: '3600 МТ/с', color: 0x181b22, rgb: true, score: 85, watts: 7 },
-    { id: 'fury-32', name: 'Kingston Fury Beast 32GB DDR5', desc: '2×16 ГБ DDR5-5600 · Строгий чёрный профиль', price: 12900, gb: 32, sticks: 2, speed: '5600 МТ/с', color: 0x16181d, rgb: false, score: 90, watts: 9 },
-    { id: 'ripjaws-32', name: 'G.Skill Ripjaws S5 32GB DDR5', desc: '2×16 ГБ DDR5-6000 CL30 · Низкий профиль', price: 14500, gb: 32, sticks: 2, speed: '6000 МТ/с', color: 0x1a1d24, rgb: false, score: 92, watts: 9 },
-    { id: 'xpg-32-rgb', name: 'ADATA XPG Lancer RGB 32GB', desc: '2×16 ГБ DDR5-6000 CL30 · Яркий RGB', price: 15900, gb: 32, sticks: 2, speed: '6000 МТ/с', color: 0x1b1e28, rgb: true, score: 93, watts: 10 },
-    { id: 'dominator-32', name: 'Corsair Dominator Titanium 32GB', desc: '2×16 ГБ DDR5-6000 CL30 · Премиум LED-гребень', price: 18500, gb: 32, sticks: 2, speed: '6000 МТ/с', color: 0x1d2027, rgb: true, score: 95, watts: 10 },
-    { id: 'delta-white-64', name: 'T-Force Delta White RGB 64GB', desc: '4×16 ГБ DDR5-6000 · Белые радиаторы + RGB', price: 24900, gb: 64, sticks: 4, speed: '6000 МТ/с', color: 0xe9edf3, rgb: true, score: 98, watts: 16 },
-    { id: 'trident-64', name: 'G.Skill Trident Z5 Royal 64GB', desc: '4×16 ГБ DDR5-6400 · Зеркальный титан + кристаллы RGB', price: 32900, gb: 64, sticks: 4, speed: '6400 МТ/с', color: 0xd97757, rgb: true, score: 102, watts: 16 },
-    { id: 'dominator-128', name: 'Corsair Dominator 128GB DDR5', desc: '4×32 ГБ DDR5-6400 · Для тяжёлого рендера', price: 54900, gb: 128, sticks: 4, speed: '6400 МТ/с', color: 0x181b22, rgb: true, score: 106, watts: 22 },
-    { id: 'dominator-192', name: 'Corsair Dominator 192GB DDR5', desc: '4×48 ГБ DDR5-6600 · Абсолютный максимум RAM', price: 89900, gb: 192, sticks: 4, speed: '6600 МТ/с', color: 0xd97757, rgb: true, score: 110, watts: 26 },
+    { id: 'value-8', name: 'Kingston ValueRAM 8GB DDR4-3200', desc: '1×8 ГБ KVR32N22S6/8 · Базовая плашка', price: 2290, gb: 8, sticks: 1, speed: '3200 МТ/с', color: 0x1f3a2e, rgb: false, score: 72, watts: 4 },
+    { id: 'crucial-16', name: 'Kingston FURY Beast Black 16GB', desc: '2×8 ГБ DDR4-3200 CL16 · Двухканал', price: 4490, gb: 16, sticks: 2, speed: '3200 МТ/с', color: 0x1a1c22, rgb: false, score: 82, watts: 6 },
+    { id: 'vengeance-16', name: 'Corsair Vengeance RGB Pro 16GB', desc: '2×8 ГБ DDR4-3600 · Классика с RGB', price: 6490, gb: 16, sticks: 2, speed: '3600 МТ/с', color: 0x181b22, rgb: true, score: 85, watts: 7 },
+    { id: 'fury-32', name: 'Kingston FURY Beast 32GB DDR5', desc: '2×16 ГБ DDR5-5600 · Чёрный радиатор', price: 11990, gb: 32, sticks: 2, speed: '5600 МТ/с', color: 0x16181d, rgb: false, score: 90, watts: 9 },
+    { id: 'ripjaws-32', name: 'G.Skill Ripjaws S5 32GB DDR5', desc: '2×16 ГБ DDR5-6000 CL30 · Низкий профиль', price: 13490, gb: 32, sticks: 2, speed: '6000 МТ/с', color: 0x1a1d24, rgb: false, score: 92, watts: 9 },
+    { id: 'xpg-32-rgb', name: 'ADATA XPG Lancer RGB 32GB DDR5', desc: '2×16 ГБ DDR5-6000 CL30 · ARGB-рассеиватель', price: 14990, gb: 32, sticks: 2, speed: '6000 МТ/с', color: 0x1b1e28, rgb: true, score: 93, watts: 10 },
+    { id: 'dominator-32', name: 'Corsair Dominator Titanium 32GB', desc: '2×16 ГБ DDR5-6000 CL30 · Премиум LED-гребень', price: 18990, gb: 32, sticks: 2, speed: '6000 МТ/с', color: 0x1d2027, rgb: true, score: 95, watts: 10 },
+    { id: 'delta-white-64', name: 'TeamGroup T-Force Delta RGB 64GB', desc: '4×16 ГБ DDR5-6000 · Белые радиаторы + RGB', price: 24990, gb: 64, sticks: 4, speed: '6000 МТ/с', color: 0xe9edf3, rgb: true, score: 98, watts: 16 },
+    { id: 'trident-64', name: 'G.Skill Trident Z5 Royal 64GB', desc: '4×16 ГБ DDR5-6400 CL32 · Кристаллический RGB', price: 32990, gb: 64, sticks: 4, speed: '6400 МТ/с', color: 0xd4b47c, rgb: true, score: 102, watts: 16 },
+    { id: 'dominator-128', name: 'Corsair Dominator Titanium 96GB', desc: '2×48 ГБ DDR5-6600 CL32 · Рабочая станция', price: 54990, gb: 96, sticks: 2, speed: '6600 МТ/с', color: 0x181b22, rgb: true, score: 106, watts: 18 },
+    { id: 'dominator-192', name: 'Corsair Vengeance 192GB DDR5', desc: '4×48 ГБ DDR5-5200 · Максимальный объём', price: 79990, gb: 192, sticks: 4, speed: '5200 МТ/с', color: 0x14161c, rgb: true, score: 109, watts: 26 },
   ],
 
   ssd: [
@@ -197,23 +198,23 @@ export const PARTS = {
   ],
 
   fans: [
-    { id: 'stock-fans', name: 'Базовые вентиляторы (2 шт)', desc: 'Стандартный обдув без подсветки', price: 1200, count: 2, rgb: false, color: 0x1b1d24, airflowBonus: 0, watts: 4 },
-    { id: 'arctic-p12', name: 'Arctic P12 PWM Pack (4 шт)', desc: 'Тихие статические вентиляторы · -4°C', price: 3900, count: 4, rgb: false, color: 0x16181e, airflowBonus: 8, watts: 8 },
-    { id: 'silentwings-4', name: 'be quiet! Silent Wings 4 (4 шт)', desc: 'Сверхтихие 120мм вентиляторы · -6°C', price: 9900, count: 4, rgb: false, color: 0x14151a, airflowBonus: 12, watts: 8 },
-    { id: 'noctua-chromax', name: 'Noctua NF-A12x25 Chromax (4 шт)', desc: 'Эталон тишины и воздушного потока · -7°C', price: 11900, count: 4, rgb: false, color: 0x201d1a, airflowBonus: 14, watts: 8 },
-    { id: 'phanteks-t30', name: 'Phanteks T30-120 (4 шт)', desc: 'Толстые 30мм промышленные вентиляторы · -9°C', price: 13900, count: 4, rgb: false, color: 0x262930, airflowBonus: 18, watts: 10 },
-    { id: 'lianli-sl-inf', name: 'Lian Li UNI FAN SL-Infinity (4 шт)', desc: 'Зеркальные RGB-кольца + синхронизация · -6°C', price: 14900, count: 4, rgb: true, color: 0x1a1d26, airflowBonus: 13, watts: 14 },
-    { id: 'corsair-qx-white', name: 'Corsair iCUE LINK QX120 White (4 шт)', desc: 'Белые премиум RGB-вентиляторы · -8°C', price: 18900, count: 4, rgb: true, color: 0xe6ebf2, airflowBonus: 16, watts: 16 },
+    { id: 'stock-fans', name: 'ID-COOLING XF-12025-SD-K (2 шт)', desc: 'Бюджетные 120мм корпусные вентиляторы без подсветки', price: 990, count: 2, rgb: false, color: 0x1b1d24, airflowBonus: 0, watts: 4 },
+    { id: 'arctic-p12', name: 'Arctic P12 PWM PST Value Pack (5 шт)', desc: 'Тихие статические вентиляторы · -4°C', price: 3690, count: 4, rgb: false, color: 0x16181e, airflowBonus: 8, watts: 8 },
+    { id: 'silentwings-4', name: 'be quiet! Silent Wings 4 120mm (4 шт)', desc: 'Сверхтихие 120мм вентиляторы · -6°C', price: 9990, count: 4, rgb: false, color: 0x14151a, airflowBonus: 12, watts: 8 },
+    { id: 'noctua-chromax', name: 'Noctua NF-A12x25 PWM chromax (4 шт)', desc: 'Эталон тишины и воздушного потока · -7°C', price: 12990, count: 4, rgb: false, color: 0x201d1a, airflowBonus: 14, watts: 8 },
+    { id: 'phanteks-t30', name: 'Phanteks T30-120 Triple+1 Pack', desc: 'Толстые 30мм промышленные вентиляторы · -9°C', price: 13990, count: 4, rgb: false, color: 0x262930, airflowBonus: 18, watts: 10 },
+    { id: 'lianli-sl-inf', name: 'Lian Li UNI FAN SL-Infinity 120 (4 шт)', desc: 'Зеркальные ARGB-кольца + синхронизация · -6°C', price: 14990, count: 4, rgb: true, color: 0x1a1d26, airflowBonus: 13, watts: 14 },
+    { id: 'corsair-qx-white', name: 'Corsair iCUE LINK QX120 RGB White (4 шт)', desc: 'Белые премиум RGB-вентиляторы · -8°C', price: 18990, count: 4, rgb: true, color: 0xe6ebf2, airflowBonus: 16, watts: 16 },
   ],
 
   cables: [
-    { id: 'stock-cables', name: 'Стандартные чёрные кабели', desc: 'Заводские кабели блока питания', price: 0, color: 0x14161c, rgb: false, watts: 0 },
-    { id: 'cablemod-carbon', name: 'CableMod Pro Carbon Stealth', desc: 'Тёмно-графитовая оплётка с гребнями', price: 3900, color: 0x2a2e38, rgb: false, watts: 0 },
-    { id: 'cablemod-white', name: 'CableMod Pro Белая оплётка', desc: 'Премиум индивидуальная тканевая оплётка', price: 4500, color: 0xebeef5, rgb: false, watts: 0 },
-    { id: 'cablemod-crimson', name: 'CableMod Pro Кармин Красный', desc: 'Яркая спортивная оплётка', price: 4900, color: 0xe11d48, rgb: false, watts: 0 },
-    { id: 'cablemod-gold', name: 'CableMod Pro ModMesh Gold/Black', desc: 'Индивидуальная чёрно-золотая оплётка с гребнями', price: 6900, color: 0xd4b47c, rgb: false, watts: 0 },
-    { id: 'corsair-sleeved', name: 'Corsair Premium Sleeved Pro Kit', desc: 'Фирменный комплект плетёных кабелей Corsair', price: 8500, color: 0x38bdf8, rgb: false, watts: 0 },
-    { id: 'strimer-rgb', name: 'Lian Li Strimer Plus V2 RGB', desc: 'Светящиеся 24-pin и 12VHPWR кабели в 3D!', price: 11900, color: 0xd97757, rgb: true, watts: 6 },
+    { id: 'stock-cables', name: 'Комплектные кабели блока питания', desc: 'Заводские чёрные кабели из коробки БП', price: 0, color: 0x14161c, rgb: false, watts: 0 },
+    { id: 'cablemod-carbon', name: 'CableMod Pro ModMesh Carbon', desc: 'Тёмно-графитовая оплётка с гребнями', price: 4990, color: 0x2a2e38, rgb: false, watts: 0 },
+    { id: 'cablemod-white', name: 'CableMod Pro ModMesh White', desc: 'Белая индивидуальная тканевая оплётка', price: 4990, color: 0xebeef5, rgb: false, watts: 0 },
+    { id: 'cablemod-crimson', name: 'CableMod Pro ModMesh Blood Red', desc: 'Красная индивидуальная оплётка', price: 4990, color: 0xe11d48, rgb: false, watts: 0 },
+    { id: 'cablemod-gold', name: 'CableMod Pro ModMesh Gold/Black', desc: 'Чёрно-золотая оплётка с алюминиевыми гребнями', price: 6990, color: 0xd4b47c, rgb: false, watts: 0 },
+    { id: 'corsair-sleeved', name: 'Corsair Premium Sleeved Pro Kit', desc: 'Фирменный комплект плетёных кабелей Type-4', price: 7990, color: 0x38bdf8, rgb: false, watts: 0 },
+    { id: 'strimer-rgb', name: 'Lian Li Strimer Plus V2 24-Pin + GPU', desc: 'Светящиеся ARGB-кабели питания в 3D!', price: 11990, color: 0xd97757, rgb: true, watts: 6 },
   ],
 
   monitor: [
@@ -264,7 +265,20 @@ export const PARTS = {
     { id: 'viper-v3', name: 'Razer Viper V3 Pro 8K', desc: '54г · 8000 Гц опрос · Сенсор Focus Pro · +34%', price: 18900, color: 0xf1f5f9, accent: 0x10b981, rgb: false, holes: false, bonus: 1.34 },
     { id: 'dav3-pro', name: 'Razer DeathAdder V3 Pro Faker', desc: '63г · Выбор чемпионов мира · +35%', price: 18500, color: 0xe11d48, accent: 0x14161b, rgb: false, holes: false, bonus: 1.35 },
     { id: 'superlight-2', name: 'Logitech G Pro X Superlight 2', desc: '60г · Легенда мирового киберспорта · +36%', price: 19900, color: 0x14161c, accent: 0x38bdf8, rgb: false, holes: false, bonus: 1.36 },
-    { id: 'finalmouse-ulx', name: 'Finalmouse UltralightX Carbon', desc: '29г карбоновый монокок · Топ мира · +50%', price: 44900, color: 0x111216, accent: 0xd97757, rgb: true, holes: true, bonus: 1.50 },
+    { id: 'finalmouse-ulx', name: 'Finalmouse UltralightX Carbon', desc: '29г карбоновый монокок · Топ мира · +50%', price: 34990, color: 0x111216, accent: 0xd97757, rgb: true, holes: true, bonus: 1.50 },
+  ],
+
+  mousepad: [
+    { id: 'a4tech-x7', name: 'A4Tech X7-200MP', desc: '250×200мм · Классический тканевый коврик', price: 490, width: 0.72, depth: 0.36, color: 0x12141a, rgb: false, glass: false, bonus: 1.0 },
+    { id: 'defender-xxl', name: 'Defender Black XXL', desc: '900×400мм · Большой чёрный игровой ковёр', price: 890, width: 1.08, depth: 0.44, color: 0x0e1015, rgb: false, glass: false, bonus: 1.03 },
+    { id: 'qck-large', name: 'SteelSeries QcK Large', desc: '450×400мм · Легенда киберспорта · +6%', price: 2490, width: 0.96, depth: 0.44, color: 0x101218, rgb: false, glass: false, bonus: 1.06 },
+    { id: 'hyperx-fury-xl', name: 'HyperX Fury S Pro XL', desc: '900×420мм · Прошитые края · +8%', price: 2990, width: 1.14, depth: 0.46, color: 0x14161d, rgb: false, glass: false, bonus: 1.08 },
+    { id: 'logitech-g840', name: 'Logitech G840 XL', desc: '900×400мм · Скоростное покрытие · +10%', price: 4990, width: 1.16, depth: 0.46, color: 0x151822, rgb: false, glass: false, bonus: 1.10 },
+    { id: 'razer-goliathus-rgb', name: 'Razer Goliathus Extended Chroma', desc: '920×294мм · RGB-подсветка по периметру · +14%', price: 6990, width: 1.18, depth: 0.45, color: 0x111318, rgb: true, glass: false, bonus: 1.14 },
+    { id: 'qck-prism-xl', name: 'SteelSeries QcK Prism Cloth XL', desc: '900×300мм · Двухзонная RGB-лента · +16%', price: 7490, width: 1.18, depth: 0.46, color: 0x0f1116, rgb: true, glass: false, bonus: 1.16 },
+    { id: 'artisan-zero', name: 'Artisan Ninja FX Zero Soft XL', desc: '490×420мм · Японский эталон контроля · +20%', price: 8990, width: 1.12, depth: 0.46, color: 0x131418, rgb: false, glass: false, bonus: 1.20 },
+    { id: 'artisan-hien-red', name: 'Artisan Ninja FX Hien XL Wine Red', desc: '490×420мм · Бордовый японский жаккард · +22%', price: 9490, width: 1.12, depth: 0.46, color: 0x4c121e, rgb: false, glass: false, bonus: 1.22 },
+    { id: 'wallhack-sp004', name: 'Wallhack SP-004 Glass Skypad White', desc: '490×430мм · Белое закалённое стекло · +28%', price: 13990, width: 1.14, depth: 0.46, color: 0xe6eaf0, rgb: false, glass: true, bonus: 1.28 },
   ],
 };
 
@@ -282,6 +296,7 @@ export const STARTER_BUILD = {
   monitor: 'aoc-24',
   keyboard: 'office-kb',
   mouse: 'office-mouse',
+  mousepad: 'a4tech-x7',
 };
 
 export const RGB_THEMES = {
@@ -311,12 +326,13 @@ export function evaluateBuild(build, ocLevel = 0) {
   const monitor = getPart('monitor', build.monitor);
   const keyboard = getPart('keyboard', build.keyboard);
   const mouse = getPart('mouse', build.mouse);
+  const mousepad = getPart('mousepad', build.mousepad);
 
   const ocBoost = 1 + (ocLevel / 100);
   const ocHeat = ocLevel * 0.65;
   const ocWatts = Math.round((cpu.watts + gpu.watts) * (ocLevel / 100) * 1.15);
 
-  const totalPrice = c.price + mobo.price + cpu.price + cooler.price + gpu.price + ram.price + ssd.price + psu.price + fans.price + cables.price + monitor.price + keyboard.price + mouse.price;
+  const totalPrice = c.price + mobo.price + cpu.price + cooler.price + gpu.price + ram.price + ssd.price + psu.price + fans.price + cables.price + monitor.price + keyboard.price + mouse.price + mousepad.price;
   const totalWatts = c.watts + mobo.watts + cpu.watts + cooler.watts + gpu.watts + ram.watts + ssd.watts + fans.watts + cables.watts + ocWatts;
   const recommendedPsu = Math.ceil((totalWatts * 1.2) / 50) * 50;
 
@@ -354,7 +370,7 @@ export function evaluateBuild(build, ocLevel = 0) {
     { name: 'Minecraft RTX Shaders', fps: Math.max(12, Math.round(120 * gpuFactor * (0.88 + 0.12 * cpuFactor) * thermalThrottle)) },
   ];
 
-  const peripheralMult = monitor.bonus * keyboard.bonus * mouse.bonus;
+  const peripheralMult = monitor.bonus * keyboard.bonus * mouse.bonus * mousepad.bonus;
   const hashRate = Math.round((gpu.hashRate + cpu.multiScore * 0.32) * ocBoost * thermalThrottle);
   const miningPerSec = Math.max(120, Math.round(hashRate * 58));
   const gameClickReward = Math.max(180, Math.round(games[1].fps * 11 * peripheralMult));
@@ -366,7 +382,7 @@ export function evaluateBuild(build, ocLevel = 0) {
   const tier = benchScore >= 36000 ? 'MONOLITH S++' : benchScore >= 28000 ? 'APEX S+' : benchScore >= 21000 ? 'TITANIUM S' : benchScore >= 14500 ? 'PRO A' : benchScore >= 9000 ? 'STUDIO B' : 'BASE C';
 
   return {
-    parts: { case: c, mobo, cpu, cooler, gpu, ram, ssd, psu, fans, cables, monitor, keyboard, mouse },
+    parts: { case: c, mobo, cpu, cooler, gpu, ram, ssd, psu, fans, cables, monitor, keyboard, mouse, mousepad },
     totalPrice,
     totalWatts,
     recommendedPsu,
