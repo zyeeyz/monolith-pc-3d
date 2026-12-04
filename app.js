@@ -1,7 +1,7 @@
 import * as THREE from './three.module.js';
 import { OrbitControls } from './OrbitControls.js';
 import { RoomEnvironment } from './RoomEnvironment.js';
-import { CATEGORIES, PARTS, STARTER_BUILD, RGB_THEMES, getPart, evaluateBuild } from './parts.js?v=10';
+import { CATEGORIES, PARTS, STARTER_BUILD, RGB_THEMES, getPart, evaluateBuild } from './parts.js?v=14';
 
 // ================= Persistent Economy + Hybrid SQLite Backend Sync =================
 const SAVE_KEY = 'aero_pc_tycoon_v1';
