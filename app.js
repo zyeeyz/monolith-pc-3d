@@ -1,7 +1,11 @@
 import * as THREE from './three.module.js';
 import { OrbitControls } from './OrbitControls.js';
 import { RoomEnvironment } from './RoomEnvironment.js';
-import { CATEGORIES, PARTS, STARTER_BUILD, RGB_THEMES, getPart, evaluateBuild } from './parts.js?v=14';
+import { CATEGORIES, PARTS, STARTER_BUILD, RGB_THEMES, getPart, evaluateBuild } from './parts.js?v=16';
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
 
 // ================= Persistent Economy + Hybrid SQLite Backend Sync =================
 const SAVE_KEY = 'aero_pc_tycoon_v1';
@@ -156,7 +160,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.minDistance = 0.55;
-controls.maxDistance = 4.6;
+controls.maxDistance = 6.8;
 controls.maxPolarAngle = Math.PI * 0.52;
 controls.target.set(0.18, 0.34, 0);
 
@@ -606,6 +610,8 @@ function rebuildPC3D() {
   disposeGroup(pcGroup);
   fanBlades = [];
   rgbEmissiveMats = [deskRgbMat];
+  coolerLcdTex?.dispose();
+  psuOledTex?.dispose();
   coolerLcdCtx = null; coolerLcdTex = null;
   psuOledCtx = null; psuOledTex = null;
 
@@ -961,8 +967,14 @@ function goToView(key, dur = 1.0) {
   const endPos = new THREE.Vector3(...v.pos);
   const endTarget = new THREE.Vector3(...v.target);
   if (camera.aspect < 1) {
-    const fit = THREE.MathUtils.clamp(0.96 / camera.aspect, 1, 2.05);
-    endPos.sub(endTarget).multiplyScalar(fit).add(endTarget);
+    if (key === 'desk') {
+      endTarget.x = 0.08;
+      const fit = THREE.MathUtils.clamp(1.06 / camera.aspect, 1.45, 2.25);
+      endPos.sub(endTarget).multiplyScalar(fit).add(endTarget);
+    } else {
+      const fit = THREE.MathUtils.clamp(0.96 / camera.aspect, 1, 2.05);
+      endPos.sub(endTarget).multiplyScalar(fit).add(endTarget);
+    }
   }
   camAnim = { startPos: camera.position.clone(), endPos, startTarget: controls.target.clone(), endTarget, t: 0, dur };
   if ((key === 'inside' || key === 'gpu') && !state.glassOpen) setGlassOpen(true);
@@ -1069,7 +1081,7 @@ function handlePartClick(cat, item) {
 }
 
 function autoFixWithOwned() {
-  evalData = evaluateBuild(state.build);
+  evalData = evaluateBuild(state.build, state.ocLevel);
   const cpu = evalData.parts.cpu;
   const mobo = evalData.parts.mobo;
   if (cpu.socket !== mobo.socket) {
@@ -1081,25 +1093,26 @@ function autoFixWithOwned() {
       else {
         state.activeCat = 'mobo';
         renderCatTabs(); renderPartsList();
-        showToast(`Купите материнскую плату с сокетом ${cpu.socket}`, true);
-        return;
+        showToast(currentLang === 'en' ? `Buy a motherboard with socket ${cpu.socket}` : `Купите материнскую плату с сокетом ${cpu.socket}`, true);
+        return false;
       }
     }
   }
-  evalData = evaluateBuild(state.build);
+  evalData = evaluateBuild(state.build, state.ocLevel);
   if (evalData.parts.psu.capacity < evalData.totalWatts + 40) {
     const ownedPsu = [...PARTS.psu].sort((a, b) => b.capacity - a.capacity).find((p) => isOwned('psu', p.id) && p.capacity >= evalData.totalWatts + 40);
     if (ownedPsu) state.build.psu = ownedPsu.id;
     else {
       state.activeCat = 'psu';
       renderCatTabs(); renderPartsList();
-      showToast(`Купите БП от ${evalData.recommendedPsu} Вт`, true);
-      return;
+      showToast(currentLang === 'en' ? `Buy a PSU rated ${evalData.recommendedPsu}W+` : `Купите БП от ${evalData.recommendedPsu} Вт`, true);
+      return false;
     }
   }
   persist();
   refreshAll();
-  showToast('Совместимые детали установлены!');
+  showToast(currentLang === 'en' ? 'Compatible parts equipped!' : 'Совместимые детали установлены!');
+  return evalData.canBoot;
 }
 compatFixBtn.addEventListener('click', autoFixWithOwned);
 
@@ -1289,7 +1302,10 @@ function renderPartsList() {
   const filtered = list.filter((item) => {
     if (state.filterOwnedOnly && !isOwned(state.activeCat, item.id)) return false;
     if (state.searchQuery) {
-      const hay = `${item.name} ${item.desc}`.toLowerCase();
+      const hay = (currentLang === 'en'
+        ? `${item.name} ${trPartText(item.name)} ${getPartDescEn(state.activeCat, item)} ${item.desc}`
+        : `${item.name} ${item.desc}`
+      ).toLowerCase();
       if (!hay.includes(state.searchQuery)) return false;
     }
     return true;
@@ -1306,6 +1322,7 @@ function renderPartsList() {
     const canAfford = state.balance >= item.price;
 
     const card = document.createElement('button');
+    card.dataset.partId = item.id;
     card.className = `part-card${equipped ? ' selected' : owned ? ' owned' : canAfford ? '' : ' locked'}`;
 
     let statusCls = 'buy';
@@ -1349,6 +1366,27 @@ function renderPartsList() {
     `;
     card.addEventListener('click', () => handlePartClick(state.activeCat, item));
     partsList.appendChild(card);
+  });
+}
+
+function refreshPartCardAffordability() {
+  const list = PARTS[state.activeCat];
+  if (!list) return;
+  const selectedId = state.build[state.activeCat];
+  const byId = new Map(list.map((it) => [it.id, it]));
+  partsList.querySelectorAll('.part-card').forEach((card) => {
+    const id = card.dataset.partId;
+    const item = byId.get(id);
+    if (!item || id === selectedId || isOwned(state.activeCat, id)) return;
+    const canAfford = state.balance >= item.price;
+    card.classList.toggle('locked', !canAfford);
+    const statusEl = card.querySelector('.part-status');
+    if (statusEl) {
+      statusEl.className = `part-status ${canAfford ? 'buy' : 'cant'}`;
+      statusEl.textContent = canAfford
+        ? (currentLang === 'en' ? `Buy · ${item.price.toLocaleString('ru-RU')} ₽` : `Купить · ${item.price.toLocaleString('ru-RU')} ₽`)
+        : `${item.price.toLocaleString('ru-RU')} ₽`;
+    }
   });
 }
 
@@ -1473,12 +1511,12 @@ const miningLog = document.getElementById('mining-log');
 const aimArena = document.getElementById('aim-arena');
 const aimPlaceholder = document.getElementById('aim-placeholder');
 const aimRewardInfo = document.getElementById('aim-reward-info');
-const streamValEl = document.getElementById('stream-val');
 
 let bootTimers = [];
 let benchTimer = 0;
 let miningInterval = 0;
 let aimInterval = 0;
+let streamInterval = 0;
 
 function clearBootTimers() {
   bootTimers.forEach((t) => clearTimeout(t));
@@ -1548,7 +1586,10 @@ document.getElementById('btn-desktop').addEventListener('click', openVirtualDesk
 document.getElementById('btn-test-cta').addEventListener('click', openVirtualDesktop);
 document.getElementById('os-exit-btn').addEventListener('click', closeVirtualDesktop);
 document.getElementById('bios-exit-btn').addEventListener('click', closeVirtualDesktop);
-document.getElementById('bios-fix-btn').addEventListener('click', () => { autoFixWithOwned(); openVirtualDesktop(); });
+document.getElementById('bios-fix-btn').addEventListener('click', () => {
+  if (autoFixWithOwned()) openVirtualDesktop();
+  else closeVirtualDesktop();
+});
 document.getElementById('os-reboot-btn').addEventListener('click', openVirtualDesktop);
 document.getElementById('os-toggle-glass').addEventListener('click', () => {
   setGlassOpen(!state.glassOpen);
@@ -1570,6 +1611,7 @@ document.querySelectorAll('.os-app-btn').forEach((btn) => {
     state.activeApp = btn.dataset.app;
     document.querySelectorAll('.os-app-btn').forEach((b) => b.classList.toggle('active', b === btn));
     document.querySelectorAll('.os-pane').forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== state.activeApp));
+    if (state.activeApp === 'bench') drawBenchChart();
   });
 });
 
@@ -1615,7 +1657,7 @@ function startMining() {
     updateStatsUI();
     drawMonitorScreen();
     updateCoolerAndPsuDisplays();
-    renderPartsList(); // Unlock newly affordable cards in real time!
+    refreshPartCardAffordability(); // Unlock newly affordable cards in-place without destroying DOM!
     if (Math.random() < 0.35) {
       pushMiningLog(`Блок найден (${state.coinName}): +${earn.toLocaleString('ru-RU')} ₽`, 'good');
     }
@@ -1661,9 +1703,7 @@ function renderOsGames() {
     ? `+${evalData.gameClickReward.toLocaleString('ru-RU')} ₽ per target (scales with CS2: ${evalData.games[1].fps} FPS)`
     : `+${evalData.gameClickReward.toLocaleString('ru-RU')} ₽ за мишень (зависит от CS2: ${evalData.games[1].fps} FPS)`;
   if (!streamBusy && streamBtn) {
-    streamBtn.innerHTML = `${en ? 'Stream' : 'Стрим'} (+<span id="stream-val">${evalData.streamReward.toLocaleString('ru-RU')}</span> ₽)`;
-  } else if (streamValEl) {
-    streamValEl.textContent = evalData.streamReward.toLocaleString('ru-RU');
+    streamBtn.textContent = `${en ? 'Stream' : 'Стрим'} (+${evalData.streamReward.toLocaleString('ru-RU')} ₽)`;
   }
 
   const mult = state.resolution === '1080p' ? 1.32 : state.resolution === '4k' ? 0.68 : 1.0;
@@ -1740,23 +1780,35 @@ document.getElementById('btn-start-aim').addEventListener('click', () => {
 
 const streamBtn = document.getElementById('btn-start-stream');
 let streamBusy = false;
+
+function stopStream() {
+  if (streamInterval) {
+    clearInterval(streamInterval);
+    streamInterval = 0;
+  }
+  streamBusy = false;
+  if (streamBtn) {
+    const en = currentLang === 'en';
+    streamBtn.textContent = `${en ? 'Stream' : 'Стрим'} (+${evalData.streamReward.toLocaleString('ru-RU')} ₽)`;
+  }
+}
+
 streamBtn.addEventListener('click', () => {
   if (streamBusy) return;
   streamBusy = true;
   let sec = 3;
-  streamBtn.textContent = `Идёт стрим... (${sec}с)`;
-  const t = setInterval(() => {
+  const en = currentLang === 'en';
+  streamBtn.textContent = en ? `Streaming... (${sec}s)` : `Идёт стрим... (${sec}с)`;
+  streamInterval = setInterval(() => {
     sec--;
     if (sec > 0) {
-      streamBtn.textContent = `Идёт стрим... (${sec}с)`;
+      streamBtn.textContent = currentLang === 'en' ? `Streaming... (${sec}s)` : `Идёт стрим... (${sec}с)`;
     } else {
-      clearInterval(t);
-      streamBusy = false;
       const gain = evalData.streamReward;
+      stopStream();
       addMoney(gain);
-      streamBtn.innerHTML = `Стрим (+<span id="stream-val">${evalData.streamReward.toLocaleString('ru-RU')}</span> ₽)`;
-      showToast(`Стрим завершён! Донаты: +${gain.toLocaleString('ru-RU')} ₽`);
-      renderPartsList();
+      showToast(currentLang === 'en' ? `Stream finished! Donations: +${gain.toLocaleString('ru-RU')} ₽` : `Стрим завершён! Донаты: +${gain.toLocaleString('ru-RU')} ₽`);
+      refreshPartCardAffordability();
     }
   }, 1000);
 });
@@ -1860,13 +1912,13 @@ async function loadLeaderboard() {
       <div class="rank-left">
         <span class="rank-pos">#${idx + 1}</span>
         <div class="rank-info">
-          <b>${it.nickname}</b>
-          <small>${it.cpu} · ${it.gpu}</small>
+          <b>${escapeHtml(it.nickname)}</b>
+          <small>${escapeHtml(it.cpu)} · ${escapeHtml(it.gpu)}</small>
         </div>
       </div>
       <div class="rank-right">
         <b>${Number(it.score).toLocaleString('ru-RU')} pts</b>
-        <small>${it.tier} · ${Number(it.price).toLocaleString('ru-RU')} ₽</small>
+        <small>${escapeHtml(it.tier)} · ${Number(it.price).toLocaleString('ru-RU')} ₽</small>
       </div>
     `;
     rankListEl.appendChild(row);
@@ -1912,8 +1964,9 @@ if (publishRankBtn) {
 }
 
 async function initBackend() {
+  const en = currentLang === 'en';
   if (location.hostname.endsWith('github.io')) {
-    if (backendStatusText) backendStatusText.textContent = 'Режим GitHub Pages · Локальное сохранение активно';
+    if (backendStatusText) backendStatusText.textContent = en ? 'GitHub Pages Mode · Local Save Active' : 'Режим GitHub Pages · Локальное сохранение активно';
     loadLeaderboard();
     return;
   }
@@ -1923,7 +1976,7 @@ async function initBackend() {
       const j = await res.json();
       if (j.ok) {
         backendOnline = true;
-        if (backendStatusText) backendStatusText.textContent = '● Бэкенд подключён: MONOLITH SQLite3 REST API';
+        if (backendStatusText) backendStatusText.textContent = en ? '● Backend Connected: MONOLITH SQLite3 REST API' : '● Бэкенд подключён: MONOLITH SQLite3 REST API';
         // Sync saved profile from SQLite if exists
         const pr = await fetch(`/api/profile?id=${encodeURIComponent(USER_ID)}`);
         if (pr.ok) {
@@ -1931,7 +1984,7 @@ async function initBackend() {
           if (pj.found) {
             state.balance = pj.balance;
             state.earnedTotal = pj.earnedTotal;
-            state.owned = { ...state.owned, ...pj.owned };
+            state.owned = { ...createDefaultState().owned, ...pj.owned };
             state.build = { ...state.build, ...pj.build };
             state.rgbKey = RGB_THEMES[pj.rgbKey] ? pj.rgbKey : 'gold';
             state.ocLevel = pj.ocLevel || 0;
@@ -1948,7 +2001,7 @@ async function initBackend() {
       }
     }
   } catch { /* static server without backend */ }
-  if (backendStatusText) backendStatusText.textContent = 'Локальный режим · Запустите python server.py для SQLite бэкенда';
+  if (backendStatusText) backendStatusText.textContent = en ? 'Local Mode · Run python server.py for SQLite backend' : 'Локальный режим · Запустите python server.py для SQLite бэкенда';
   loadLeaderboard();
 }
 
@@ -1959,23 +2012,26 @@ document.getElementById('btn-copy-build').addEventListener('click', () => {
 });
 
 function performFullReset() {
+  clearTimeout(saveSyncTimer);
   stopMining();
   stopBenchmark();
   stopAimGame();
+  stopStream();
   localStorage.removeItem(SAVE_KEY);
   const def = createDefaultState();
   Object.assign(state, def);
   if (ocSlider) { ocSlider.value = '0'; ocValEl.textContent = '+0%'; }
+  refreshAll();
   if (backendOnline) {
     fetch('/api/reset', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId: USER_ID }),
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => persist());
+  } else {
+    persist();
   }
-  persist();
-  refreshAll();
-  showToast('Всё сброшено! Стартовый ПК и 25 000 ₽');
+  showToast(currentLang === 'en' ? 'Progress reset! Starter PC and 25,000 ₽' : 'Всё сброшено! Стартовый ПК и 25 000 ₽');
 }
 
 const resetModal = document.getElementById('reset-modal');
@@ -2032,7 +2088,17 @@ function stopBenchmark() {
 }
 
 function drawBenchChart() {
-  const w = benchCanvas.width, h = benchCanvas.height;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const cw = benchCanvas.clientWidth || 640;
+  const ch = benchCanvas.clientHeight || 160;
+  const tw = Math.round(cw * dpr);
+  const th = Math.round(ch * dpr);
+  if (benchCanvas.width !== tw || benchCanvas.height !== th) {
+    benchCanvas.width = tw;
+    benchCanvas.height = th;
+  }
+  benchCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const w = cw, h = ch;
   benchCtx.fillStyle = '#090d18';
   benchCtx.fillRect(0, 0, w, h);
   benchCtx.strokeStyle = 'rgba(255,255,255,0.06)';
@@ -2093,9 +2159,13 @@ document.getElementById('btn-run-bench').addEventListener('click', () => {
 function updateLens() {
   const w = innerWidth, h = innerHeight;
   camera.aspect = w / h;
-  camera.fov = camera.aspect < 1 ? 52 : 38;
-  if (w > 820) camera.setViewOffset(w, h, 150, 0, w, h);
-  else camera.setViewOffset(w, h, 0, builderPanel.classList.contains('open') ? 155 : -18, w, h);
+  camera.fov = camera.aspect < 1 ? 56 : 38;
+  if (w > 820) {
+    camera.setViewOffset(w, h, 150, 0, w, h);
+  } else {
+    const yOff = builderPanel.classList.contains('open') ? Math.round(h * 0.24) : -Math.round(h * 0.03);
+    camera.setViewOffset(w, h, 0, yOff, w, h);
+  }
   camera.updateProjectionMatrix();
 }
 updateLens();
@@ -2108,6 +2178,7 @@ addEventListener('resize', () => {
     updateLens();
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, IS_MOBILE ? 1.5 : 1.35));
     renderer.setSize(innerWidth, innerHeight);
+    if (!osOverlay.classList.contains('hidden') && state.activeApp === 'bench') drawBenchChart();
     wake();
   });
 }, { passive: true });
