@@ -37,8 +37,11 @@ def _finite_float(val, default=0.0, lo=0.0, hi=1e12):
 
 def _finite_int(val, default=0, lo=0, hi=10_000_000):
     try:
-        n = int(val)
-    except (TypeError, ValueError):
+        f = float(val)
+        if not math.isfinite(f):
+            return default
+        n = int(f)
+    except (TypeError, ValueError, OverflowError):
         return default
     return max(lo, min(hi, n))
 

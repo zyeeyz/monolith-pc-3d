@@ -12,11 +12,17 @@ const SAVE_KEY = 'aero_pc_tycoon_v1';
 const USER_ID_KEY = 'monolith_uid_v1';
 const LOCAL_RANK_KEY = 'monolith_rank_local_v1';
 
+const safeStorage = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  remove(k) { try { localStorage.removeItem(k); } catch {} },
+};
+
 function getUserId() {
-  let uid = localStorage.getItem(USER_ID_KEY);
+  let uid = safeStorage.get(USER_ID_KEY);
   if (!uid) {
     uid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-    localStorage.setItem(USER_ID_KEY, uid);
+    safeStorage.set(USER_ID_KEY, uid);
   }
   return uid;
 }
@@ -247,6 +253,248 @@ const deskRgbMat = new THREE.MeshStandardMaterial({
   color: 0xd97757, emissive: 0xd97757, emissiveIntensity: 2.0, roughness: 0.2,
 });
 
+// ================= Procedural High-Detail PBR Texture Library (Cached Once, Zero Runtime Lag) =================
+const MAX_ANISO = Math.min(4, renderer.capabilities?.getMaxAnisotropy?.() || 1);
+function makeProcTex(w, h, drawFn, rx = 1, ry = 1, isColor = true) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  drawFn(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry);
+  t.anisotropy = MAX_ANISO;
+  return t;
+}
+
+const TEX = {
+  // Brushed anodized aluminum / titanium
+  brushed: makeProcTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#c8ced8';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y++) {
+      const v = 182 + ((y * 37) % 36) - 18;
+      ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+      ctx.fillRect(0, y, w, 1);
+    }
+    for (let i = 0; i < 420; i++) {
+      const x = (i * 73) % w, y = (i * 29) % h, len = 24 + (i % 64);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.08)';
+      ctx.fillRect(x, y, len, 1);
+    }
+  }, 2, 2, true),
+
+  // Dark slate / micro-grain desk surface
+  deskSlate: makeProcTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#c8cdd6';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 2) {
+      for (let x = 0; x < w; x += 2) {
+        const n = ((x * 19 + y * 37 + ((x ^ y) * 13)) % 28) - 14;
+        const v = 198 + n;
+        ctx.fillStyle = `rgb(${v},${v + 1},${v + 3})`;
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.045)';
+    for (let i = 0; i < h; i += 16) {
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke();
+    }
+  }, 5, 3, true),
+
+  // 2x2 Twill carbon-fiber weave (GPU shroud, backplate, carbon mouse)
+  carbon: makeProcTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#a0a6b2';
+    ctx.fillRect(0, 0, w, h);
+    const s = 16;
+    for (let y = 0; y < h; y += s) {
+      for (let x = 0; x < w; x += s) {
+        const shift = ((y / s) % 2) * (s / 2);
+        const g = ctx.createLinearGradient(x + shift, y, x + shift + s, y + s);
+        g.addColorStop(0, '#dfe4ec');
+        g.addColorStop(0.5, '#8a919e');
+        g.addColorStop(1, '#585e6a');
+        ctx.fillStyle = g;
+        ctx.fillRect((x + shift) % w, y, s / 2, s - 1);
+        ctx.fillStyle = '#6d7380';
+        ctx.fillRect((x + shift + s / 2) % w, y, s / 2 - 1, s / 2);
+      }
+    }
+  }, 4, 4, true),
+
+  // Hexagonal perforated airflow mesh (PC cases & PSU grille)
+  meshPerf: makeProcTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#d4dae4';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#1b1e24';
+    const r = 5.2, dx = 16, dy = 14;
+    for (let row = 0; row * dy < h + dy; row++) {
+      const ox = (row % 2) * (dx / 2);
+      for (let col = -1; col * dx < w + dx; col++) {
+        ctx.beginPath();
+        ctx.arc(col * dx + ox, row * dy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }, 4, 7, true),
+
+  // Natural walnut wood grain (Fractal Design North front slats)
+  walnut: makeProcTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#c4956e';
+    ctx.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 2) {
+      const wave = Math.sin(x * 0.08) * 14 + Math.cos(x * 0.21) * 7;
+      const r = Math.max(85, Math.min(220, Math.round(176 + wave)));
+      const g = Math.max(55, Math.min(180, Math.round(128 + wave * 0.72)));
+      const b = Math.max(35, Math.min(140, Math.round(92 + wave * 0.5)));
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(x, 0, 2, h);
+    }
+    ctx.strokeStyle = 'rgba(42,22,10,0.18)';
+    for (let i = 0; i < 32; i++) {
+      ctx.beginPath();
+      const x0 = (i * 19) % w;
+      ctx.moveTo(x0, 0);
+      ctx.bezierCurveTo(x0 + 6, h * 0.33, x0 - 6, h * 0.66, x0 + 2, h);
+      ctx.stroke();
+    }
+  }, 1, 2, true),
+
+  // Motherboard PCB with copper/silver circuit traces & SMD pads
+  moboPcb: makeProcTex(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#b4bac6';
+    ctx.fillRect(0, 0, w, h);
+    // Subtle fiberglass weave
+    ctx.fillStyle = 'rgba(0,0,0,0.06)';
+    for (let y = 0; y < h; y += 6) ctx.fillRect(0, y, w, 1);
+    for (let x = 0; x < w; x += 6) ctx.fillRect(x, 0, 1, h);
+    // Crisp circuit trace buses
+    ctx.strokeStyle = 'rgba(235,240,250,0.28)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 28; i++) {
+      const y = 36 + i * 16;
+      ctx.beginPath();
+      ctx.moveTo(20, y);
+      ctx.lineTo(140 + (i % 5) * 28, y);
+      ctx.lineTo(170 + (i % 5) * 28, y + 26);
+      ctx.lineTo(w - 24, y + 26);
+      ctx.stroke();
+    }
+    // Copper/gold vias & solder pads
+    for (let i = 0; i < 95; i++) {
+      const x = 24 + ((i * 67) % (w - 48));
+      const y = 24 + ((i * 113) % (h - 48));
+      ctx.fillStyle = i % 3 === 0 ? '#e5c17b' : '#dce3ef';
+      ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    // Silkscreen zone boxes
+    ctx.strokeStyle = 'rgba(255,255,255,0.34)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(18, 18, w - 36, h - 36);
+    ctx.strokeRect(150, 90, 160, 160);
+  }, 1, 1, true),
+
+  // Aluminum heatsink fin-stack (coolers, radiators, GPU fin core)
+  finStack: makeProcTex(128, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#404652';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 6) {
+      ctx.fillStyle = '#e4e9f2';
+      ctx.fillRect(0, y, w, 3);
+      ctx.fillStyle = '#9aa3b2';
+      ctx.fillRect(0, y + 3, w, 1);
+    }
+  }, 1, 4, true),
+
+  // Micro-woven cloth mousepad texture
+  clothPad: makeProcTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#c4c9d2';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 4) {
+      for (let x = 0; x < w; x += 4) {
+        const bright = ((x + y) / 4) % 2 === 0;
+        ctx.fillStyle = bright ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.14)';
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+  }, 10, 5, true),
+
+  // Braided nylon sleeve (CableMod cables & AIO tubes)
+  braided: makeProcTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#b4bac4';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 4;
+    for (let i = -h; i < w + h; i += 14) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + h, h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(i + h, 0); ctx.lineTo(i, h); ctx.stroke();
+    }
+  }, 1, 8, true),
+
+  // GPU Sculpted Backplate with airflow cutouts & accent lines
+  gpuBackplate: makeProcTex(512, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#cbd2de';
+    ctx.fillRect(0, 0, w, h);
+    // Fine brushed lines
+    for (let y = 0; y < h; y += 2) {
+      ctx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+      ctx.fillRect(0, y, w, 1);
+    }
+    // Geometric tech lines
+    ctx.strokeStyle = 'rgba(20,24,32,0.45)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(28, 28); ctx.lineTo(290, 28); ctx.lineTo(320, 62); ctx.lineTo(w - 28, 62);
+    ctx.stroke();
+    // Diagonal flow-through vent slats on right third
+    ctx.fillStyle = '#242934';
+    for (let i = 0; i < 6; i++) {
+      ctx.fillRect(345 + i * 22, 92, 12, 120);
+    }
+    // Corner Torx screw heads
+    [[22, 22], [w - 22, 22], [22, h - 22], [w - 22, h - 22], [256, 22], [256, h - 22]].forEach(([sx, sy]) => {
+      ctx.fillStyle = '#525b6c';
+      ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.arc(sx, sy, 2.5, 0, Math.PI * 2); ctx.fill();
+    });
+  }, 1, 1, true),
+
+  // NVMe M.2 SSD Heatspreader label
+  ssdLabel: makeProcTex(256, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#cfd5e0';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#d97757';
+    ctx.fillRect(14, 18, 42, h - 36);
+    ctx.fillStyle = '#1e222b';
+    ctx.fillRect(68, 26, 160, 14);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(68, 52, 120, 8);
+    ctx.fillRect(68, 70, 92, 8);
+    // Gold M.2 connector fingers
+    ctx.fillStyle = '#e5c17b';
+    for (let y = 16; y < h - 16; y += 10) ctx.fillRect(w - 14, y, 14, 6);
+  }, 1, 1, true),
+
+  // Studio speaker concentric woven Kevlar/copper cone
+  speakerCone: makeProcTex(256, 256, (ctx, w, h) => {
+    const cx = w / 2, cy = h / 2;
+    const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, w / 2);
+    g.addColorStop(0, '#2a2e38');
+    g.addColorStop(0.24, '#20242d');
+    g.addColorStop(0.28, '#e8a27c');
+    g.addColorStop(0.75, '#c46c44');
+    g.addColorStop(1, '#1a1d24');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(0,0,0,0.16)';
+    for (let r = 36; r < w / 2 - 8; r += 8) {
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    }
+  }, 1, 1, true),
+};
+
 function buildDeskEnvironment() {
   const floor = new THREE.Mesh(new THREE.CircleGeometry(7, 48), new THREE.MeshBasicMaterial({ color: 0x07080b }));
   floor.rotation.x = -Math.PI / 2;
@@ -254,9 +502,9 @@ function buildDeskEnvironment() {
   deskGroup.add(floor);
 
   // MONOLITH slate-titanium desk with brushed copper trim & studio reference speakers
-  const topMat = new THREE.MeshStandardMaterial({ color: 0x14171e, roughness: 0.46, metalness: 0.28 });
-  const legMat = new THREE.MeshStandardMaterial({ color: 0x1a1d26, roughness: 0.34, metalness: 0.82 });
-  const copperTrimMat = new THREE.MeshStandardMaterial({ color: 0xd97757, roughness: 0.25, metalness: 0.92 });
+  const topMat = new THREE.MeshStandardMaterial({ color: 0x1a1e28, map: TEX.deskSlate, bumpMap: TEX.deskSlate, bumpScale: 0.0025, roughness: 0.44, metalness: 0.26 });
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x222632, map: TEX.brushed, bumpMap: TEX.brushed, bumpScale: 0.0015, roughness: 0.32, metalness: 0.84 });
+  const copperTrimMat = new THREE.MeshStandardMaterial({ color: 0xd97757, map: TEX.brushed, roughness: 0.24, metalness: 0.92 });
   box(2.65, 0.04, 1.08, topMat, 0.08, 0, 0, deskGroup);
   box(2.656, 0.006, 0.008, copperTrimMat, 0.08, 0.017, 0.541, deskGroup);
 
@@ -269,8 +517,8 @@ function buildDeskEnvironment() {
   box(2.55, 0.014, 0.014, deskRgbMat, 0.08, 0.015, -0.54, deskGroup);
 
   // Studio Reference Speakers with copper driver cones (left & right of monitor)
-  const spkBody = new THREE.MeshStandardMaterial({ color: 0x12141a, roughness: 0.42, metalness: 0.5 });
-  const spkCone = new THREE.MeshStandardMaterial({ color: 0xd97757, roughness: 0.3, metalness: 0.88 });
+  const spkBody = new THREE.MeshStandardMaterial({ color: 0x181b22, map: TEX.brushed, bumpMap: TEX.brushed, bumpScale: 0.0015, roughness: 0.38, metalness: 0.52 });
+  const spkCone = new THREE.MeshStandardMaterial({ color: 0xffffff, map: TEX.speakerCone, bumpMap: TEX.speakerCone, bumpScale: 0.003, roughness: 0.34, metalness: 0.62 });
   [[-0.95, 0.14], [0.34, -0.14]].forEach(([sx, rotY]) => {
     const spk = new THREE.Group();
     spk.position.set(sx, 0.135, -0.18);
@@ -316,8 +564,8 @@ function makeScreenGeo(w, h, curved) {
 function rebuildMonitor3D() {
   disposeGroup(monitorGroup);
   const mon = evalData.parts.monitor;
-  const monMat = new THREE.MeshStandardMaterial({ color: mon.frameColor, roughness: 0.25, metalness: 0.82 });
-  const darkBack = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.4, metalness: 0.6 });
+  const monMat = new THREE.MeshStandardMaterial({ color: mon.frameColor, map: TEX.brushed, bumpMap: TEX.brushed, bumpScale: 0.0012, roughness: 0.26, metalness: 0.82 });
+  const darkBack = new THREE.MeshStandardMaterial({ color: 0x1a1d26, map: TEX.carbon, bumpMap: TEX.carbon, bumpScale: 0.0018, roughness: 0.38, metalness: 0.55 });
 
   // Sculpted stand base + tapered neck + rear ambient light bar
   box(0.36, 0.012, 0.20, monMat, 0, 0.006, 0.02, monitorGroup);
@@ -350,9 +598,9 @@ function rebuildPeripherals3D() {
   const ms = evalData.parts.mouse;
 
   // Detailed 3D Mechanical Keyboard (variable width 60%/75%/100%, sculpted key rows, spacebar, rotary knob & underglow)
-  const kbBodyMat = new THREE.MeshStandardMaterial({ color: kb.bodyColor, roughness: 0.32, metalness: 0.65 });
-  const keyMat = new THREE.MeshStandardMaterial({ color: kb.keyColor, roughness: 0.55, metalness: 0.15 });
-  const accKeyMat = new THREE.MeshStandardMaterial({ color: kb.accentKey, roughness: 0.42, metalness: 0.35 });
+  const kbBodyMat = new THREE.MeshStandardMaterial({ color: kb.bodyColor, map: TEX.brushed, bumpMap: TEX.brushed, bumpScale: 0.0012, roughness: 0.3, metalness: 0.68 });
+  const keyMat = new THREE.MeshStandardMaterial({ color: kb.keyColor, map: TEX.deskSlate, bumpMap: TEX.deskSlate, bumpScale: 0.001, roughness: 0.58, metalness: 0.14 });
+  const accKeyMat = new THREE.MeshStandardMaterial({ color: kb.accentKey, map: TEX.brushed, roughness: 0.38, metalness: 0.38 });
 
   const kw = kb.width, kd = 0.142;
   // Angled aluminum chassis
@@ -387,8 +635,9 @@ function rebuildPeripherals3D() {
   }
 
   // Detailed 3D Ergonomic Gaming Mouse (curved hump, split L/R buttons, glowing scroll wheel, side buttons)
-  const msMat = new THREE.MeshStandardMaterial({ color: ms.color, roughness: 0.32, metalness: 0.35 });
-  const msAccMat = new THREE.MeshStandardMaterial({ color: ms.accent, roughness: 0.28, metalness: 0.7 });
+  const msTex = ms.holes ? TEX.carbon : TEX.deskSlate;
+  const msMat = new THREE.MeshStandardMaterial({ color: ms.color, map: msTex, bumpMap: msTex, bumpScale: ms.holes ? 0.003 : 0.0012, roughness: 0.32, metalness: ms.holes ? 0.45 : 0.28 });
+  const msAccMat = new THREE.MeshStandardMaterial({ color: ms.accent, map: TEX.brushed, roughness: 0.26, metalness: 0.72 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x0e1015, roughness: 0.6 });
 
   // Sculpted dome shell using scaled sphere/capsule silhouette
@@ -427,8 +676,11 @@ function rebuildDeskMat3D() {
 
   const matSurface = new THREE.MeshStandardMaterial({
     color: mp.color,
-    roughness: mp.glass ? 0.12 : 0.92,
-    metalness: mp.glass ? 0.25 : 0.04,
+    map: mp.glass ? TEX.brushed : TEX.clothPad,
+    bumpMap: mp.glass ? TEX.brushed : TEX.clothPad,
+    bumpScale: mp.glass ? 0.0008 : 0.0028,
+    roughness: mp.glass ? 0.12 : 0.9,
+    metalness: mp.glass ? 0.28 : 0.04,
   });
   box(w, h, d, matSurface, 0, 0, 0, matGroup);
 
@@ -620,12 +872,21 @@ function rebuildPC3D() {
   const rgbActive = state.powerOn && state.rgbKey !== 'off';
   const emissiveInt = rgbActive ? 2.2 : 0;
 
-  const caseMat = new THREE.MeshStandardMaterial({ color: cs.color, roughness: 0.36, metalness: 0.45 });
-  const accentMat = new THREE.MeshStandardMaterial({ color: cs.accent, roughness: cs.woodFront ? 0.72 : 0.28, metalness: cs.woodFront ? 0.08 : 0.78 });
-  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x12141a, roughness: 0.42, metalness: 0.65 });
-  const copperMat = new THREE.MeshStandardMaterial({ color: 0xc87544, roughness: 0.25, metalness: 0.92 });
-  const silverFinMat = new THREE.MeshStandardMaterial({ color: 0xb8c0cc, roughness: 0.28, metalness: 0.85 });
-  const fanFrameMat = new THREE.MeshStandardMaterial({ color: fans.color, roughness: 0.4, metalness: 0.35 });
+  const caseMat = new THREE.MeshStandardMaterial({ color: cs.color, map: TEX.brushed, bumpMap: TEX.brushed, bumpScale: 0.0018, roughness: 0.34, metalness: 0.52 });
+  const meshFrontMat = new THREE.MeshStandardMaterial({ color: cs.color, map: TEX.meshPerf, bumpMap: TEX.meshPerf, bumpScale: 0.004, roughness: 0.42, metalness: 0.55 });
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: cs.accent,
+    map: cs.woodFront ? TEX.walnut : TEX.brushed,
+    bumpMap: cs.woodFront ? TEX.walnut : TEX.brushed,
+    bumpScale: cs.woodFront ? 0.003 : 0.0015,
+    roughness: cs.woodFront ? 0.68 : 0.28,
+    metalness: cs.woodFront ? 0.06 : 0.78,
+  });
+  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1a1d26, map: TEX.brushed, bumpMap: TEX.brushed, bumpScale: 0.0015, roughness: 0.4, metalness: 0.68 });
+  const psuVentMat = new THREE.MeshStandardMaterial({ color: 0x1a1d26, map: TEX.meshPerf, bumpMap: TEX.meshPerf, bumpScale: 0.003, roughness: 0.44, metalness: 0.6 });
+  const copperMat = new THREE.MeshStandardMaterial({ color: 0xd07e4a, map: TEX.brushed, roughness: 0.24, metalness: 0.92 });
+  const silverFinMat = new THREE.MeshStandardMaterial({ color: 0xc6ceda, map: TEX.finStack, bumpMap: TEX.finStack, bumpScale: 0.004, roughness: 0.28, metalness: 0.86 });
+  const fanFrameMat = new THREE.MeshStandardMaterial({ color: fans.color, map: TEX.deskSlate, roughness: 0.38, metalness: 0.35 });
   const rgbMat = new THREE.MeshStandardMaterial({
     color: rgbActive ? rgbTheme.primary : 0x262b36, emissive: rgbTheme.primary, emissiveIntensity: emissiveInt, roughness: 0.25,
   });
@@ -634,7 +895,7 @@ function rebuildPC3D() {
   });
   const cableMat = cables.rgb
     ? rgbMat
-    : new THREE.MeshStandardMaterial({ color: cables.color, roughness: 0.55, metalness: cables.color === 0xd4b47c ? 0.7 : 0.15 });
+    : new THREE.MeshStandardMaterial({ color: cables.color, map: TEX.braided, bumpMap: TEX.braided, bumpScale: 0.0035, roughness: 0.56, metalness: cables.color === 0xd4b47c ? 0.68 : 0.14 });
   rgbEmissiveMats.push(rgbMat, rgbMat2);
 
   const W = 0.25, H = 0.52, D = 0.50, yBase = 0.02;
@@ -664,14 +925,14 @@ function rebuildPC3D() {
       box(0.015, H - 0.03, 0.018, accentMat, -W / 2 + 0.022 + i * ((W - 0.044) / 7), yBase + H / 2, D / 2 - 0.004, pcGroup);
     }
   } else {
-    box(W, H, 0.018, caseMat, 0, yBase + H / 2, D / 2 - 0.009, pcGroup);
+    box(W, H, 0.018, meshFrontMat, 0, yBase + H / 2, D / 2 - 0.009, pcGroup);
     box(0.012, H - 0.06, 0.008, rgbMat, -W / 2 + 0.02, yBase + H / 2, D / 2 + 0.002, pcGroup);
     box(0.012, H - 0.06, 0.008, rgbMat2, W / 2 - 0.02, yBase + H / 2, D / 2 + 0.002, pcGroup);
   }
 
   // PSU Shroud & PSU
   const shroudH = 0.105;
-  box(W - 0.02, shroudH, D - 0.03, darkMetal, 0.004, yBase + 0.018 + shroudH / 2, -0.005, pcGroup);
+  box(W - 0.02, shroudH, D - 0.03, psuVentMat, 0.004, yBase + 0.018 + shroudH / 2, -0.005, pcGroup);
   box(0.14, 0.085, 0.17, new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.4, metalness: 0.6 }), -0.04, yBase + 0.065, -0.13, pcGroup);
   if (psu.oled) {
     const oc = document.createElement('canvas');
@@ -695,8 +956,8 @@ function rebuildPC3D() {
 
   // ================= Detailed Motherboard (finned VRM, armored PCIe, CMOS battery, capacitors) =================
   const moboX = W / 2 - 0.034, moboY = yBase + 0.295, moboZ = -0.065;
-  const pcbMat = new THREE.MeshStandardMaterial({ color: mobo.pcbColor, roughness: 0.52, metalness: 0.28 });
-  const hsMat = new THREE.MeshStandardMaterial({ color: mobo.heatsinkColor, roughness: 0.26, metalness: 0.76 });
+  const pcbMat = new THREE.MeshStandardMaterial({ color: mobo.pcbColor, map: TEX.moboPcb, bumpMap: TEX.moboPcb, bumpScale: 0.0025, roughness: 0.48, metalness: 0.32 });
+  const hsMat = new THREE.MeshStandardMaterial({ color: mobo.heatsinkColor, map: TEX.brushed, bumpMap: TEX.brushed, bumpScale: 0.002, roughness: 0.26, metalness: 0.8 });
 
   box(0.008, 0.308, 0.258, pcbMat, moboX, moboY, moboZ, pcGroup);
   // I/O Armor + Finned VRM heatsinks
@@ -728,7 +989,7 @@ function rebuildPC3D() {
   box(0.012, 0.048, 0.048, silverFinMat, moboX - 0.009, cpuY, cpuZ, pcGroup);
 
   // Detailed Multi-Layer RAM Sticks (sculpted heatspreaders + crystal RGB diffuser)
-  const ramMat = new THREE.MeshStandardMaterial({ color: ram.color, roughness: 0.25, metalness: 0.72 });
+  const ramMat = new THREE.MeshStandardMaterial({ color: ram.color, map: TEX.brushed, bumpMap: TEX.brushed, bumpScale: 0.002, roughness: 0.24, metalness: 0.78 });
   const stickIndices = ram.sticks === 4 ? [0, 1, 2, 3] : ram.sticks === 2 ? [1, 3] : [1];
   stickIndices.forEach((idx) => {
     const rz = moboZ + 0.042 + idx * 0.014;
@@ -738,12 +999,12 @@ function rebuildPC3D() {
   });
 
   // Detailed M.2 NVMe SSD with finned heatsink
-  const ssdMat = new THREE.MeshStandardMaterial({ color: ssd.color, roughness: 0.3, metalness: 0.72 });
+  const ssdMat = new THREE.MeshStandardMaterial({ color: ssd.color, map: TEX.ssdLabel, bumpMap: TEX.brushed, bumpScale: 0.0015, roughness: 0.3, metalness: 0.68 });
   box(0.014, 0.026, 0.086, ssdMat, moboX - 0.009, moboY - 0.018, moboZ - 0.01, pcGroup);
   box(0.004, 0.004, 0.072, copperMat, moboX - 0.017, moboY - 0.018, moboZ - 0.01, pcGroup);
 
   // ================= UPGRADED 3D CPU COOLERS =================
-  const coolerMat = new THREE.MeshStandardMaterial({ color: cooler.color, roughness: 0.32, metalness: 0.65 });
+  const coolerMat = new THREE.MeshStandardMaterial({ color: cooler.color, map: TEX.finStack, bumpMap: TEX.finStack, bumpScale: 0.004, roughness: 0.32, metalness: 0.7 });
 
   if (cooler.type === 'box') {
     // Compact Stock Box Cooler (round aluminum heatsink + top fan)
@@ -855,7 +1116,7 @@ function rebuildPC3D() {
     lcd.position.set(moboX - 0.058, cpuY, cpuZ);
     pcGroup.add(lcd);
 
-    const tubeMat = new THREE.MeshStandardMaterial({ color: cooler.color === 0xdce2ea ? 0xcfd6e2 : 0x161820, roughness: 0.7 });
+    const tubeMat = new THREE.MeshStandardMaterial({ color: cooler.color === 0xdce2ea ? 0xcfd6e2 : 0x20242e, map: TEX.braided, bumpMap: TEX.braided, bumpScale: 0.0035, roughness: 0.65 });
     [-0.012, 0.012].forEach((tz) => {
       const curve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(moboX - 0.036, cpuY + 0.02, cpuZ + 0.03 + tz),
@@ -874,8 +1135,8 @@ function rebuildPC3D() {
   const gpuY = moboY - 0.068;
   const gpuZ = moboZ + (gpuLen - 0.24) * 0.5 - 0.005;
 
-  const gpuShroud = new THREE.MeshStandardMaterial({ color: gpu.shroudColor, roughness: 0.28, metalness: 0.65 });
-  const gpuAccent = new THREE.MeshStandardMaterial({ color: gpu.accentColor, roughness: 0.22, metalness: 0.85 });
+  const gpuShroud = new THREE.MeshStandardMaterial({ color: gpu.shroudColor, map: TEX.carbon, bumpMap: TEX.carbon, bumpScale: 0.0025, roughness: 0.28, metalness: 0.68 });
+  const gpuAccent = new THREE.MeshStandardMaterial({ color: gpu.accentColor, map: TEX.gpuBackplate, bumpMap: TEX.gpuBackplate, bumpScale: 0.003, roughness: 0.24, metalness: 0.84 });
 
   // Inner heatsink fin-stack core (silver fins visible along the side edge!)
   box(gpuW - 0.01, gpuThick * 0.62, gpuLen - 0.018, silverFinMat, gpuX, gpuY, gpuZ, pcGroup);
@@ -1142,7 +1403,7 @@ const RGB_NAME_EN = {
   gold: 'Titanium Copper', white: 'Platinum', cyber: 'Cobalt',
   crimson: 'Crimson', emerald: 'Emerald', off: 'Off',
 };
-let currentLang = localStorage.getItem('monolith_lang') === 'en' ? 'en' : 'ru';
+let currentLang = safeStorage.get('monolith_lang') === 'en' ? 'en' : 'ru';
 
 function trPartText(str) {
   if (currentLang !== 'en' || !str) return str;
@@ -1956,7 +2217,7 @@ if (publishRankBtn) {
       const local = getLocalRanks();
       local.push(entry);
       local.sort((a, b) => b.score - a.score);
-      localStorage.setItem(LOCAL_RANK_KEY, JSON.stringify(local.slice(0, 20)));
+      safeStorage.set(LOCAL_RANK_KEY, JSON.stringify(local.slice(0, 20)));
     }
     await loadLeaderboard();
     showToast(`Сборка опубликована в рейтинг (${evalData.benchScore.toLocaleString('ru-RU')} pts)!`);
@@ -2017,7 +2278,7 @@ function performFullReset() {
   stopBenchmark();
   stopAimGame();
   stopStream();
-  localStorage.removeItem(SAVE_KEY);
+  safeStorage.remove(SAVE_KEY);
   const def = createDefaultState();
   Object.assign(state, def);
   if (ocSlider) { ocSlider.value = '0'; ocValEl.textContent = '+0%'; }
@@ -2304,7 +2565,7 @@ const PC_I18N = {
 const btnLang = document.getElementById('btn-lang');
 function applyPcLanguage(lang) {
   currentLang = lang === 'en' ? 'en' : 'ru';
-  localStorage.setItem('monolith_lang', currentLang);
+  safeStorage.set('monolith_lang', currentLang);
   document.documentElement.lang = currentLang;
   const t = PC_I18N[currentLang];
   document.title = t.title;
