@@ -2,6 +2,8 @@ import * as THREE from './three.module.js';
 import { OrbitControls } from './OrbitControls.js';
 import { RoomEnvironment } from './RoomEnvironment.js';
 import { CATEGORIES, PARTS, STARTER_BUILD, RGB_THEMES, getPart, evaluateBuild } from './parts.js?v=17';
+import { buildDeskEnvironment3D, buildMonitor3D, buildPeripherals3D, buildDeskMat3D } from './models_desk.js?v=19';
+import { buildPC3D } from './models_pc.js?v=19';
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -496,45 +498,7 @@ const TEX = {
 };
 
 function buildDeskEnvironment() {
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(7, 48), new THREE.MeshBasicMaterial({ color: 0x07080b }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.76;
-  deskGroup.add(floor);
-
-  // MONOLITH slate-titanium desk with brushed copper trim & studio reference speakers
-  const topMat = new THREE.MeshStandardMaterial({ color: 0x1a1e28, map: TEX.deskSlate, bumpMap: TEX.deskSlate, bumpScale: 0.0025, roughness: 0.44, metalness: 0.26 });
-  const legMat = new THREE.MeshStandardMaterial({ color: 0x222632, map: TEX.brushed, bumpMap: TEX.brushed, bumpScale: 0.0015, roughness: 0.32, metalness: 0.84 });
-  const copperTrimMat = new THREE.MeshStandardMaterial({ color: 0xd97757, map: TEX.brushed, roughness: 0.24, metalness: 0.92 });
-  box(2.65, 0.04, 1.08, topMat, 0.08, 0, 0, deskGroup);
-  box(2.656, 0.006, 0.008, copperTrimMat, 0.08, 0.017, 0.541, deskGroup);
-
-  [-1.12, 1.26].forEach((lx) => {
-    box(0.055, 0.74, 0.055, legMat, lx, -0.39, -0.38, deskGroup);
-    box(0.055, 0.74, 0.055, legMat, lx, -0.39, 0.38, deskGroup);
-    box(0.055, 0.045, 0.82, legMat, lx, -0.73, 0, deskGroup);
-  });
-
-  box(2.55, 0.014, 0.014, deskRgbMat, 0.08, 0.015, -0.54, deskGroup);
-
-  // Studio Reference Speakers with copper driver cones (left & right of monitor)
-  const spkBody = new THREE.MeshStandardMaterial({ color: 0x181b22, map: TEX.brushed, bumpMap: TEX.brushed, bumpScale: 0.0015, roughness: 0.38, metalness: 0.52 });
-  const spkCone = new THREE.MeshStandardMaterial({ color: 0xffffff, map: TEX.speakerCone, bumpMap: TEX.speakerCone, bumpScale: 0.003, roughness: 0.34, metalness: 0.62 });
-  [[-0.95, 0.14], [0.34, -0.14]].forEach(([sx, rotY]) => {
-    const spk = new THREE.Group();
-    spk.position.set(sx, 0.135, -0.18);
-    spk.rotation.y = rotY;
-    box(0.13, 0.23, 0.15, spkBody, 0, 0, 0, spk);
-    const woofer = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.032, 0.014, 20), spkCone);
-    woofer.rotation.x = Math.PI / 2;
-    woofer.position.set(0, -0.035, 0.074);
-    spk.add(woofer);
-    const tweeter = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 16), legMat);
-    tweeter.rotation.x = Math.PI / 2;
-    tweeter.position.set(0, 0.058, 0.074);
-    spk.add(tweeter);
-    deskGroup.add(spk);
-  });
-
+  buildDeskEnvironment3D({ deskGroup, TEX, deskRgbMat, box });
   // Live Canvas Screen Texture (reused across monitor upgrades)
   screenCanvas = document.createElement('canvas');
   screenCanvas.width = 640; screenCanvas.height = 280;
@@ -544,160 +508,41 @@ function buildDeskEnvironment() {
 }
 buildDeskEnvironment();
 
-// Create gently curved or flat plane geometry for ultrawide monitors
-function makeScreenGeo(w, h, curved) {
-  const segs = curved ? 20 : 1;
-  const geo = new THREE.PlaneGeometry(w, h, segs, 1);
-  if (curved) {
-    const pos = geo.attributes.position;
-    const curveDepth = 0.095;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const norm = x / (w / 2); // -1..1
-      pos.setZ(i, curveDepth * (norm * norm));
-    }
-    geo.computeVertexNormals();
-  }
-  return geo;
-}
-
 function rebuildMonitor3D() {
   disposeGroup(monitorGroup);
-  const mon = evalData.parts.monitor;
-  const monMat = new THREE.MeshStandardMaterial({ color: mon.frameColor, map: TEX.brushed, bumpMap: TEX.brushed, bumpScale: 0.0012, roughness: 0.26, metalness: 0.82 });
-  const darkBack = new THREE.MeshStandardMaterial({ color: 0x1a1d26, map: TEX.carbon, bumpMap: TEX.carbon, bumpScale: 0.0018, roughness: 0.38, metalness: 0.55 });
-
-  // Sculpted stand base + tapered neck + rear ambient light bar
-  box(0.36, 0.012, 0.20, monMat, 0, 0.006, 0.02, monitorGroup);
-  box(0.058, 0.34, 0.032, monMat, 0, 0.18, -0.05, monitorGroup);
-  box(mon.width * 0.45, 0.012, 0.012, deskRgbMat, 0, 0.41, -0.02, monitorGroup);
-
-  // Curved or flat display housing + slim bezel
-  const backGeo = makeScreenGeo(mon.width + 0.026, mon.height + 0.026, mon.curved);
-  const backMesh = new THREE.Mesh(backGeo, monMat);
-  backMesh.position.set(0, 0.41, 0.012);
-  monitorGroup.add(backMesh);
-  const rearShell = new THREE.Mesh(makeScreenGeo(mon.width + 0.026, mon.height + 0.026, mon.curved), darkBack);
-  rearShell.rotation.y = Math.PI;
-  rearShell.position.set(0, 0.41, 0.002);
-  monitorGroup.add(rearShell);
-
-  monitorScreenMesh = new THREE.Mesh(
-    makeScreenGeo(mon.width, mon.height, mon.curved),
-    new THREE.MeshBasicMaterial({ map: screenTex })
-  );
-  monitorScreenMesh.position.set(0, 0.41, 0.018);
-  monitorGroup.add(monitorScreenMesh);
+  monitorScreenMesh = buildMonitor3D({
+    monitorGroup,
+    mon: evalData.parts.monitor,
+    TEX,
+    deskRgbMat,
+    screenTex,
+    box,
+  });
 }
 
 function rebuildPeripherals3D() {
   disposeGroup(kbGroup);
   disposeGroup(mouseGroup);
-
-  const kb = evalData.parts.keyboard;
-  const ms = evalData.parts.mouse;
-
-  // Detailed 3D Mechanical Keyboard (variable width 60%/75%/100%, sculpted key rows, spacebar, rotary knob & underglow)
-  const kbBodyMat = new THREE.MeshStandardMaterial({ color: kb.bodyColor, map: TEX.brushed, bumpMap: TEX.brushed, bumpScale: 0.0012, roughness: 0.3, metalness: 0.68 });
-  const keyMat = new THREE.MeshStandardMaterial({ color: kb.keyColor, map: TEX.deskSlate, bumpMap: TEX.deskSlate, bumpScale: 0.001, roughness: 0.58, metalness: 0.14 });
-  const accKeyMat = new THREE.MeshStandardMaterial({ color: kb.accentKey, map: TEX.brushed, roughness: 0.38, metalness: 0.38 });
-
-  const kw = kb.width, kd = 0.142;
-  // Angled aluminum chassis
-  const base = box(kw, 0.018, kd, kbBodyMat, 0, 0, 0, kbGroup);
-  base.rotation.x = 0.06;
-  if (kb.rgb) {
-    box(kw + 0.008, 0.005, kd + 0.008, deskRgbMat, 0, -0.008, 0, kbGroup);
-  }
-  // Keycap rows (5 rows with realistic gaps + accent Esc & Enter + Spacebar)
-  const cols = Math.round(kw * 34);
-  const stepX = (kw - 0.028) / cols;
-  for (let r = 0; r < 5; r++) {
-    const kz = -kd / 2 + 0.018 + r * 0.025;
-    if (r === 4) {
-      // Bottom row with wide spacebar
-      box(kw * 0.38, 0.011, 0.018, accKeyMat, -0.02, 0.012, kz, kbGroup);
-      box(kw * 0.18, 0.011, 0.018, keyMat, -kw * 0.34, 0.012, kz, kbGroup);
-      box(kw * 0.22, 0.011, 0.018, keyMat, kw * 0.32, 0.012, kz, kbGroup);
-    } else {
-      for (let c = 0; c < cols; c++) {
-        const kx = -kw / 2 + 0.018 + c * stepX;
-        const isAccent = (r === 0 && c === 0) || (r === 2 && c === cols - 1);
-        box(stepX * 0.82, 0.011, 0.018, isAccent ? accKeyMat : keyMat, kx, 0.013 - r * 0.0005, kz, kbGroup);
-      }
-    }
-  }
-  // CNC Rotary volume knob for premium 75% boards
-  if (kb.id === 'keychron-q1' || kb.id === 'rog-azoth-ext') {
-    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.014, 16), accKeyMat);
-    knob.position.set(kw / 2 - 0.016, 0.016, -kd / 2 + 0.018);
-    kbGroup.add(knob);
-  }
-
-  // Detailed 3D Ergonomic Gaming Mouse (curved hump, split L/R buttons, glowing scroll wheel, side buttons)
-  const msTex = ms.holes ? TEX.carbon : TEX.deskSlate;
-  const msMat = new THREE.MeshStandardMaterial({ color: ms.color, map: msTex, bumpMap: msTex, bumpScale: ms.holes ? 0.003 : 0.0012, roughness: 0.32, metalness: ms.holes ? 0.45 : 0.28 });
-  const msAccMat = new THREE.MeshStandardMaterial({ color: ms.accent, map: TEX.brushed, roughness: 0.26, metalness: 0.72 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x0e1015, roughness: 0.6 });
-
-  // Sculpted dome shell using scaled sphere/capsule silhouette
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.036, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), msMat);
-  shell.scale.set(0.95, 0.82, 1.65);
-  shell.position.set(0, 0.003, 0.004);
-  mouseGroup.add(shell);
-  // Flat skate base
-  box(0.056, 0.006, 0.105, darkMat, 0, 0.003, 0.002, mouseGroup);
-  // Split left/right click seam + scroll wheel
-  box(0.002, 0.008, 0.042, darkMat, 0, 0.025, -0.026, mouseGroup);
-  const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.007, 14), ms.rgb ? deskRgbMat : msAccMat);
-  wheel.rotation.z = Math.PI / 2;
-  wheel.position.set(0, 0.026, -0.026);
-  mouseGroup.add(wheel);
-  // Side thumb buttons
-  box(0.004, 0.006, 0.014, msAccMat, -0.032, 0.014, -0.008, mouseGroup);
-  box(0.004, 0.006, 0.014, msAccMat, -0.032, 0.014, 0.010, mouseGroup);
-  // Honeycomb / carbon cutouts & rear RGB strip
-  if (ms.holes) {
-    for (let i = 0; i < 3; i++) {
-      box(0.022, 0.003, 0.008, darkMat, 0, 0.029 - i * 0.003, 0.012 + i * 0.014, mouseGroup);
-    }
-  }
-  if (ms.rgb) {
-    box(0.044, 0.005, 0.008, deskRgbMat, 0, 0.008, 0.054, mouseGroup);
-  }
+  buildPeripherals3D({
+    kbGroup,
+    mouseGroup,
+    kb: evalData.parts.keyboard,
+    ms: evalData.parts.mouse,
+    TEX,
+    deskRgbMat,
+    box,
+  });
 }
 
 function rebuildDeskMat3D() {
   disposeGroup(matGroup);
-  const mp = evalData.parts.mousepad;
-  const w = mp.width || 1.12;
-  const d = mp.depth || 0.46;
-  const h = mp.glass ? 0.006 : 0.005;
-
-  const matSurface = new THREE.MeshStandardMaterial({
-    color: mp.color,
-    map: mp.glass ? TEX.brushed : TEX.clothPad,
-    bumpMap: mp.glass ? TEX.brushed : TEX.clothPad,
-    bumpScale: mp.glass ? 0.0008 : 0.0028,
-    roughness: mp.glass ? 0.12 : 0.9,
-    metalness: mp.glass ? 0.28 : 0.04,
+  buildDeskMat3D({
+    matGroup,
+    mp: evalData.parts.mousepad,
+    TEX,
+    deskRgbMat,
+    box,
   });
-  box(w, h, d, matSurface, 0, 0, 0, matGroup);
-
-  if (mp.rgb) {
-    const t = 0.006;
-    box(w + t * 2, h + 0.001, t, deskRgbMat, 0, 0, -d / 2 - t / 2, matGroup);
-    box(w + t * 2, h + 0.001, t, deskRgbMat, 0, 0, d / 2 + t / 2, matGroup);
-    box(t, h + 0.001, d, deskRgbMat, -w / 2 - t / 2, 0, 0, matGroup);
-    box(t, h + 0.001, d, deskRgbMat, w / 2 + t / 2, 0, 0, matGroup);
-  } else if (mp.glass) {
-    const bevelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.18, metalness: 0.65 });
-    const t = 0.004;
-    box(w + t * 2, h * 0.8, t, bevelMat, 0, -0.0005, -d / 2 - t / 2, matGroup);
-    box(w + t * 2, h * 0.8, t, bevelMat, 0, -0.0005, d / 2 + t / 2, matGroup);
-    box(t, h * 0.8, d, bevelMat, -w / 2 - t / 2, -0.0005, 0, matGroup);
-    box(t, h * 0.8, d, bevelMat, w / 2 + t / 2, -0.0005, 0, matGroup);
-  }
 }
 
 // ================= Live 3D Displays (Monitor + Cooler LCD + PSU OLED) =================
@@ -860,334 +705,24 @@ function disposeGroup(group) {
 
 function rebuildPC3D() {
   disposeGroup(pcGroup);
-  fanBlades = [];
-  rgbEmissiveMats = [deskRgbMat];
   coolerLcdTex?.dispose();
   psuOledTex?.dispose();
-  coolerLcdCtx = null; coolerLcdTex = null;
-  psuOledCtx = null; psuOledTex = null;
-
-  const { case: cs, mobo, cooler, gpu, ram, ssd, psu, fans, cables } = evalData.parts;
-  const rgbTheme = RGB_THEMES[state.rgbKey];
-  const rgbActive = state.powerOn && state.rgbKey !== 'off';
-  const emissiveInt = rgbActive ? 2.2 : 0;
-
-  const caseMat = new THREE.MeshStandardMaterial({ color: cs.color, map: TEX.brushed, bumpMap: TEX.brushed, bumpScale: 0.0018, roughness: 0.34, metalness: 0.52 });
-  const meshFrontMat = new THREE.MeshStandardMaterial({ color: cs.color, map: TEX.meshPerf, bumpMap: TEX.meshPerf, bumpScale: 0.004, roughness: 0.42, metalness: 0.55 });
-  const accentMat = new THREE.MeshStandardMaterial({
-    color: cs.accent,
-    map: cs.woodFront ? TEX.walnut : TEX.brushed,
-    bumpMap: cs.woodFront ? TEX.walnut : TEX.brushed,
-    bumpScale: cs.woodFront ? 0.003 : 0.0015,
-    roughness: cs.woodFront ? 0.68 : 0.28,
-    metalness: cs.woodFront ? 0.06 : 0.78,
+  const built = buildPC3D({
+    pcGroup,
+    evalData,
+    state,
+    RGB_THEMES,
+    TEX,
+    deskRgbMat,
+    box,
   });
-  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1a1d26, map: TEX.brushed, bumpMap: TEX.brushed, bumpScale: 0.0015, roughness: 0.4, metalness: 0.68 });
-  const psuVentMat = new THREE.MeshStandardMaterial({ color: 0x1a1d26, map: TEX.meshPerf, bumpMap: TEX.meshPerf, bumpScale: 0.003, roughness: 0.44, metalness: 0.6 });
-  const copperMat = new THREE.MeshStandardMaterial({ color: 0xd07e4a, map: TEX.brushed, roughness: 0.24, metalness: 0.92 });
-  const silverFinMat = new THREE.MeshStandardMaterial({ color: 0xc6ceda, map: TEX.finStack, bumpMap: TEX.finStack, bumpScale: 0.004, roughness: 0.28, metalness: 0.86 });
-  const fanFrameMat = new THREE.MeshStandardMaterial({ color: fans.color, map: TEX.deskSlate, roughness: 0.38, metalness: 0.35 });
-  const rgbMat = new THREE.MeshStandardMaterial({
-    color: rgbActive ? rgbTheme.primary : 0x262b36, emissive: rgbTheme.primary, emissiveIntensity: emissiveInt, roughness: 0.25,
-  });
-  const rgbMat2 = new THREE.MeshStandardMaterial({
-    color: rgbActive ? rgbTheme.secondary : 0x262b36, emissive: rgbTheme.secondary, emissiveIntensity: emissiveInt, roughness: 0.25,
-  });
-  const cableMat = cables.rgb
-    ? rgbMat
-    : new THREE.MeshStandardMaterial({ color: cables.color, map: TEX.braided, bumpMap: TEX.braided, bumpScale: 0.0035, roughness: 0.56, metalness: cables.color === 0xd4b47c ? 0.68 : 0.14 });
-  rgbEmissiveMats.push(rgbMat, rgbMat2);
-
-  const W = 0.25, H = 0.52, D = 0.50, yBase = 0.02;
-
-  // Feet & Case Shell
-  [[-W / 2 + 0.03, -D / 2 + 0.05], [W / 2 - 0.03, -D / 2 + 0.05], [-W / 2 + 0.03, D / 2 - 0.05], [W / 2 - 0.03, D / 2 - 0.05]].forEach(([fx, fz]) => {
-    box(0.035, 0.02, 0.05, darkMetal, fx, 0.01, fz, pcGroup);
-  });
-  box(W, 0.018, D, caseMat, 0, yBase + 0.009, 0, pcGroup);
-  box(W, 0.018, D, caseMat, 0, yBase + H - 0.009, 0, pcGroup);
-  box(0.016, H, D, caseMat, W / 2 - 0.008, yBase + H / 2, 0, pcGroup);
-  box(W, H, 0.016, caseMat, 0, yBase + H / 2, -D / 2 + 0.008, pcGroup);
-
-  // Front Panel
-  if (cs.glassFront) {
-    box(0.02, H, 0.02, caseMat, W / 2 - 0.01, yBase + H / 2, D / 2 - 0.01, pcGroup);
-    box(0.016, H, 0.016, accentMat, -W / 2 + 0.008, yBase + H / 2, D / 2 - 0.008, pcGroup);
-    const fGlass = new THREE.Mesh(
-      new THREE.PlaneGeometry(W - 0.02, H - 0.03),
-      new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.06, metalness: 0.85, transparent: true, opacity: 0.16, depthWrite: false })
-    );
-    fGlass.position.set(0, yBase + H / 2, D / 2 - 0.002);
-    pcGroup.add(fGlass);
-  } else if (cs.woodFront) {
-    box(W, H, 0.012, darkMetal, 0, yBase + H / 2, D / 2 - 0.016, pcGroup);
-    for (let i = 0; i < 8; i++) {
-      box(0.015, H - 0.03, 0.018, accentMat, -W / 2 + 0.022 + i * ((W - 0.044) / 7), yBase + H / 2, D / 2 - 0.004, pcGroup);
-    }
-  } else {
-    box(W, H, 0.018, meshFrontMat, 0, yBase + H / 2, D / 2 - 0.009, pcGroup);
-    box(0.012, H - 0.06, 0.008, rgbMat, -W / 2 + 0.02, yBase + H / 2, D / 2 + 0.002, pcGroup);
-    box(0.012, H - 0.06, 0.008, rgbMat2, W / 2 - 0.02, yBase + H / 2, D / 2 + 0.002, pcGroup);
-  }
-
-  // PSU Shroud & PSU
-  const shroudH = 0.105;
-  box(W - 0.02, shroudH, D - 0.03, psuVentMat, 0.004, yBase + 0.018 + shroudH / 2, -0.005, pcGroup);
-  box(0.14, 0.085, 0.17, new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.4, metalness: 0.6 }), -0.04, yBase + 0.065, -0.13, pcGroup);
-  if (psu.oled) {
-    const oc = document.createElement('canvas');
-    oc.width = 128; oc.height = 64;
-    psuOledCtx = oc.getContext('2d');
-    psuOledTex = new THREE.CanvasTexture(oc);
-    const oled = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.04), new THREE.MeshBasicMaterial({ map: psuOledTex }));
-    oled.rotation.y = -Math.PI / 2;
-    oled.position.set(-W / 2 + 0.008, yBase + 0.07, -0.13);
-    pcGroup.add(oled);
-  } else {
-    box(0.004, 0.012, 0.1, rgbMat2, -W / 2 + 0.01, yBase + 0.07, -0.13, pcGroup);
-  }
-
-  // Case Fans (driven by selected fan pack: count, frame color & RGB!)
-  const frontFans = fans.count >= 4 ? 3 : 1;
-  for (let i = 0; i < frontFans; i++) {
-    makeFan(0.052, 0.018, i % 2 === 0 ? rgbMat : rgbMat2, fanFrameMat, pcGroup, 0.01, yBase + 0.16 + i * 0.125, D / 2 - 0.038, 0, 0, 0, fans.rgb);
-  }
-  makeFan(0.05, 0.018, rgbMat, fanFrameMat, pcGroup, -0.01, yBase + 0.37, -D / 2 + 0.026, 0, 0, 0, fans.rgb);
-
-  // ================= Detailed Motherboard (finned VRM, armored PCIe, CMOS battery, capacitors) =================
-  const moboX = W / 2 - 0.034, moboY = yBase + 0.295, moboZ = -0.065;
-  const pcbMat = new THREE.MeshStandardMaterial({ color: mobo.pcbColor, map: TEX.moboPcb, bumpMap: TEX.moboPcb, bumpScale: 0.0025, roughness: 0.48, metalness: 0.32 });
-  const hsMat = new THREE.MeshStandardMaterial({ color: mobo.heatsinkColor, map: TEX.brushed, bumpMap: TEX.brushed, bumpScale: 0.002, roughness: 0.26, metalness: 0.8 });
-
-  box(0.008, 0.308, 0.258, pcbMat, moboX, moboY, moboZ, pcGroup);
-  // I/O Armor + Finned VRM heatsinks
-  box(0.034, 0.115, 0.046, hsMat, moboX - 0.019, moboY + 0.08, moboZ - 0.10, pcGroup);
-  for (let i = 0; i < 4; i++) {
-    box(0.030, 0.005, 0.125, hsMat, moboX - 0.017, moboY + 0.115 + i * 0.009, moboZ - 0.02, pcGroup);
-  }
-  // VRM Chokes & Capacitors row around CPU
-  for (let i = 0; i < 7; i++) {
-    box(0.012, 0.01, 0.01, darkMetal, moboX - 0.009, moboY + 0.095, moboZ - 0.068 + i * 0.015, pcGroup);
-  }
-  // Armored Steel PCIe x16 Slot + Secondary Slot + Silver CMOS Battery
-  box(0.012, 0.01, 0.115, silverFinMat, moboX - 0.008, moboY - 0.048, moboZ - 0.025, pcGroup);
-  box(0.010, 0.008, 0.115, darkMetal, moboX - 0.007, moboY - 0.105, moboZ - 0.025, pcGroup);
-  const cmos = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.004, 16), silverFinMat);
-  cmos.rotation.z = Math.PI / 2;
-  cmos.position.set(moboX - 0.006, moboY - 0.085, moboZ - 0.06);
-  pcGroup.add(cmos);
-
-  // Chipset heatsink + RGB bar
-  box(0.018, 0.078, 0.088, hsMat, moboX - 0.011, moboY - 0.08, moboZ + 0.06, pcGroup);
-  if (mobo.rgbAccent) box(0.006, 0.068, 0.008, rgbMat, moboX - 0.037, moboY + 0.08, moboZ - 0.105, pcGroup);
-  // 24-pin ATX cable (reflects selected CableMod / Lian Li Strimer RGB!)
-  box(0.026, 0.074, 0.018, cableMat, moboX - 0.016, moboY + 0.01, moboZ + 0.122, pcGroup);
-
-  // Detailed CPU Socket + IHS (Intel rectangular vs AMD AM5 notched IHS)
-  const cpuY = moboY + 0.055, cpuZ = moboZ - 0.02;
-  box(0.008, 0.058, 0.058, darkMetal, moboX - 0.006, cpuY, cpuZ, pcGroup);
-  box(0.012, 0.048, 0.048, silverFinMat, moboX - 0.009, cpuY, cpuZ, pcGroup);
-
-  // Detailed Multi-Layer RAM Sticks (sculpted heatspreaders + crystal RGB diffuser)
-  const ramMat = new THREE.MeshStandardMaterial({ color: ram.color, map: TEX.brushed, bumpMap: TEX.brushed, bumpScale: 0.002, roughness: 0.24, metalness: 0.78 });
-  const stickIndices = ram.sticks === 4 ? [0, 1, 2, 3] : ram.sticks === 2 ? [1, 3] : [1];
-  stickIndices.forEach((idx) => {
-    const rz = moboZ + 0.042 + idx * 0.014;
-    box(0.044, 0.132, 0.008, ramMat, moboX - 0.024, cpuY + 0.005, rz, pcGroup);
-    box(0.006, 0.132, 0.009, darkMetal, moboX - 0.006, cpuY + 0.005, rz, pcGroup);
-    if (ram.rgb) box(0.01, 0.13, 0.0075, idx % 2 === 0 ? rgbMat : rgbMat2, moboX - 0.048, cpuY + 0.005, rz, pcGroup);
-  });
-
-  // Detailed M.2 NVMe SSD with finned heatsink
-  const ssdMat = new THREE.MeshStandardMaterial({ color: ssd.color, map: TEX.ssdLabel, bumpMap: TEX.brushed, bumpScale: 0.0015, roughness: 0.3, metalness: 0.68 });
-  box(0.014, 0.026, 0.086, ssdMat, moboX - 0.009, moboY - 0.018, moboZ - 0.01, pcGroup);
-  box(0.004, 0.004, 0.072, copperMat, moboX - 0.017, moboY - 0.018, moboZ - 0.01, pcGroup);
-
-  // ================= UPGRADED 3D CPU COOLERS =================
-  const coolerMat = new THREE.MeshStandardMaterial({ color: cooler.color, map: TEX.finStack, bumpMap: TEX.finStack, bumpScale: 0.004, roughness: 0.32, metalness: 0.7 });
-
-  if (cooler.type === 'box') {
-    // Compact Stock Box Cooler (round aluminum heatsink + top fan)
-    const hs = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.044, 0.032, 20), silverFinMat);
-    hs.rotation.z = Math.PI / 2;
-    hs.position.set(moboX - 0.026, cpuY, cpuZ);
-    pcGroup.add(hs);
-    makeFan(0.038, 0.014, rgbMat, darkMetal, pcGroup, moboX - 0.048, cpuY, cpuZ, 0, -Math.PI / 2, 0, false);
-  } else if (cooler.type === 'air-single') {
-    // Single-Tower Cooler with 4 copper heatpipes + side RGB fan
-    box(0.115, 0.135, 0.044, coolerMat, moboX - 0.068, cpuY, cpuZ, pcGroup);
-    // Copper heatpipe tips on top face
-    for (let i = 0; i < 4; i++) {
-      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.128, 8), copperMat);
-      pipe.rotation.z = Math.PI / 2;
-      pipe.position.set(moboX - 0.072, cpuY - 0.042 + i * 0.028, cpuZ);
-      pcGroup.add(pipe);
-    }
-    makeFan(0.046, 0.018, rgbMat, fanFrameMat, pcGroup, moboX - 0.068, cpuY, cpuZ + 0.034, 0, 0, 0, true);
-  } else if (cooler.type === 'air-dual' || cooler.type === 'air-digital') {
-    // Massive Dual-Tower Cooler with 6 copper heatpipes + 2 fans + optional digital temp display
-    box(0.13, 0.148, 0.046, coolerMat, moboX - 0.075, cpuY, cpuZ - 0.032, pcGroup);
-    box(0.13, 0.148, 0.046, coolerMat, moboX - 0.075, cpuY, cpuZ + 0.032, pcGroup);
-    for (let i = 0; i < 6; i++) {
-      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.138, 8), copperMat);
-      pipe.rotation.z = Math.PI / 2;
-      pipe.position.set(moboX - 0.076, cpuY - 0.05 + i * 0.02, cpuZ + (i % 2 === 0 ? -0.032 : 0.032));
-      pcGroup.add(pipe);
-    }
-    makeFan(0.048, 0.016, rgbMat, fanFrameMat, pcGroup, moboX - 0.075, cpuY, cpuZ, 0, 0, 0, false);
-    makeFan(0.048, 0.016, rgbMat, fanFrameMat, pcGroup, moboX - 0.075, cpuY, cpuZ + 0.062, 0, 0, 0, cooler.type === 'air-digital');
-    if (cooler.type === 'air-digital') {
-      const lc = document.createElement('canvas'); lc.width = 128; lc.height = 128;
-      coolerLcdCtx = lc.getContext('2d'); coolerLcdTex = new THREE.CanvasTexture(lc);
-      const disp = new THREE.Mesh(new THREE.PlaneGeometry(0.088, 0.088), new THREE.MeshBasicMaterial({ map: coolerLcdTex }));
-      disp.rotation.y = -Math.PI / 2;
-      disp.position.set(moboX - 0.142, cpuY, cpuZ);
-      pcGroup.add(disp);
-    }
-  } else if (cooler.type === 'custom-loop') {
-    // EKWB CUSTOM WATER LOOP: 360mm radiator + glowing cylindrical reservoir + hard acrylic RGB tubes!
-    box(0.125, 0.032, 0.37, darkMetal, -0.01, yBase + H - 0.034, 0.0, pcGroup);
-    for (let i = 0; i < 3; i++) {
-      makeFan(0.048, 0.016, i % 2 === 0 ? rgbMat : rgbMat2, fanFrameMat, pcGroup, -0.01, yBase + H - 0.058, -0.12 + i * 0.12, Math.PI / 2, 0, 0, true);
-    }
-    // Transparent Acrylic CPU Waterblock with glowing coolant channel
-    const wbGlass = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.55 });
-    box(0.028, 0.074, 0.074, wbGlass, moboX - 0.022, cpuY, cpuZ, pcGroup);
-    box(0.018, 0.052, 0.052, rgbMat, moboX - 0.02, cpuY, cpuZ, pcGroup);
-
-    // Tall Cylindrical Reservoir + D5 Pump mounted on front-right inside case!
-    const resX = 0.01, resY = yBase + 0.25, resZ = 0.135;
-    const resBase = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.055, 20), darkMetal);
-    resBase.position.set(resX, resY - 0.095, resZ);
-    pcGroup.add(resBase);
-    const resLiquid = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.14, 20), rgbMat);
-    resLiquid.position.set(resX, resY, resZ);
-    pcGroup.add(resLiquid);
-    const resGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.16, 20), wbGlass);
-    resGlass.position.set(resX, resY + 0.005, resZ);
-    pcGroup.add(resGlass);
-    const resCap = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.018, 20), darkMetal);
-    resCap.position.set(resX, resY + 0.09, resZ);
-    pcGroup.add(resCap);
-
-    // Hard Acrylic Tubes with glowing coolant connecting Reservoir <-> CPU <-> Radiator
-    const hardTube1 = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(resX, resY + 0.09, resZ),
-      new THREE.Vector3(resX, yBase + H - 0.06, resZ),
-      new THREE.Vector3(-0.01, yBase + H - 0.06, 0.10),
-    ]);
-    const hardTube2 = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(moboX - 0.032, cpuY + 0.02, cpuZ),
-      new THREE.Vector3(moboX - 0.065, yBase + H - 0.08, cpuZ),
-      new THREE.Vector3(-0.01, yBase + H - 0.06, cpuZ),
-    ]);
-    const hardTube3 = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(moboX - 0.032, cpuY - 0.02, cpuZ + 0.015),
-      new THREE.Vector3(resX + 0.02, cpuY - 0.02, resZ - 0.02),
-      new THREE.Vector3(resX, resY - 0.075, resZ),
-    ]);
-    [hardTube1, hardTube2, hardTube3].forEach((crv) => {
-      pcGroup.add(new THREE.Mesh(new THREE.TubeGeometry(crv, 18, 0.0075, 10, false), rgbMat2));
-    });
-  } else {
-    // AIO 240mm or 360mm with LCD Pump Block + Braided Tubes + Metallic Fittings
-    const is240 = cooler.type === 'aio-240';
-    const fanCount = is240 ? 2 : 3;
-    box(0.125, 0.028, is240 ? 0.25 : 0.37, darkMetal, -0.01, yBase + H - 0.032, is240 ? -0.03 : 0.0, pcGroup);
-    for (let i = 0; i < fanCount; i++) {
-      const fz = is240 ? (-0.09 + i * 0.12) : (-0.12 + i * 0.12);
-      makeFan(0.048, 0.016, i % 2 === 0 ? rgbMat : rgbMat2, fanFrameMat, pcGroup, -0.01, yBase + H - 0.056, fz, Math.PI / 2, 0, 0, true);
-    }
-
-    if (cooler.type === 'aio-round' || cooler.type === 'aio-240') {
-      const pump = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.039, 0.048, 24), coolerMat);
-      pump.rotation.z = Math.PI / 2;
-      pump.position.set(moboX - 0.032, cpuY, cpuZ);
-      pcGroup.add(pump);
-    } else {
-      box(0.048, 0.078, 0.078, coolerMat, moboX - 0.032, cpuY, cpuZ, pcGroup);
-    }
-
-    const lc = document.createElement('canvas'); lc.width = 128; lc.height = 128;
-    coolerLcdCtx = lc.getContext('2d'); coolerLcdTex = new THREE.CanvasTexture(lc);
-    const lcdGeo = (cooler.type === 'aio-round' || cooler.type === 'aio-240') ? new THREE.CircleGeometry(0.033, 24) : new THREE.PlaneGeometry(0.064, 0.064);
-    const lcd = new THREE.Mesh(lcdGeo, new THREE.MeshBasicMaterial({ map: coolerLcdTex }));
-    lcd.rotation.y = -Math.PI / 2;
-    lcd.position.set(moboX - 0.058, cpuY, cpuZ);
-    pcGroup.add(lcd);
-
-    const tubeMat = new THREE.MeshStandardMaterial({ color: cooler.color === 0xdce2ea ? 0xcfd6e2 : 0x20242e, map: TEX.braided, bumpMap: TEX.braided, bumpScale: 0.0035, roughness: 0.65 });
-    [-0.012, 0.012].forEach((tz) => {
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(moboX - 0.036, cpuY + 0.02, cpuZ + 0.03 + tz),
-        new THREE.Vector3(moboX - 0.085, cpuY + 0.095, cpuZ + 0.12 + tz),
-        new THREE.Vector3(-0.02, yBase + H - 0.06, (is240 ? 0.08 : 0.14) + tz),
-      ]);
-      pcGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.007, 8, false), tubeMat));
-    });
-  }
-
-  // ================= Ultra-Detailed 3D Graphics Card (GPU) =================
-  const gpuLen = 0.29 * gpu.length;
-  const gpuThick = 0.066 * gpu.thickness;
-  const gpuW = 0.140;
-  const gpuX = moboX - gpuW / 2 - 0.008;
-  const gpuY = moboY - 0.068;
-  const gpuZ = moboZ + (gpuLen - 0.24) * 0.5 - 0.005;
-
-  const gpuShroud = new THREE.MeshStandardMaterial({ color: gpu.shroudColor, map: TEX.carbon, bumpMap: TEX.carbon, bumpScale: 0.0025, roughness: 0.28, metalness: 0.68 });
-  const gpuAccent = new THREE.MeshStandardMaterial({ color: gpu.accentColor, map: TEX.gpuBackplate, bumpMap: TEX.gpuBackplate, bumpScale: 0.003, roughness: 0.24, metalness: 0.84 });
-
-  // Inner heatsink fin-stack core (silver fins visible along the side edge!)
-  box(gpuW - 0.01, gpuThick * 0.62, gpuLen - 0.018, silverFinMat, gpuX, gpuY, gpuZ, pcGroup);
-  // 2 Visible copper heatpipes along the side of the heatsink
-  [-0.008, 0.008].forEach((hy) => {
-    const hp = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, gpuLen * 0.82, 8), copperMat);
-    hp.rotation.x = Math.PI / 2;
-    hp.position.set(gpuX - gpuW / 2 + 0.004, gpuY + hy, gpuZ);
-    pcGroup.add(hp);
-  });
-  // Top & Bottom sculpted shroud plates
-  box(gpuW, gpuThick * 0.24, gpuLen, gpuShroud, gpuX, gpuY - gpuThick * 0.38, gpuZ, pcGroup);
-  box(gpuW + 0.002, 0.006, gpuLen + 0.002, gpuAccent, gpuX, gpuY + gpuThick / 2 + 0.002, gpuZ, pcGroup);
-  // Flow-through vent cutout accent on top backplate (Founders / Strix style)
-  box(gpuW * 0.58, 0.008, gpuLen * 0.26, darkMetal, gpuX - 0.01, gpuY + gpuThick / 2 + 0.003, gpuZ + gpuLen * 0.28, pcGroup);
-  // Side bevel trim + Rear steel I/O bracket
-  box(0.008, gpuThick * 0.42, gpuLen, gpuShroud, gpuX - gpuW / 2 + 0.002, gpuY + gpuThick * 0.24, gpuZ, pcGroup);
-  box(gpuW * 0.92, gpuThick * 1.15, 0.005, silverFinMat, gpuX + 0.004, gpuY, gpuZ - gpuLen / 2 - 0.003, pcGroup);
-
-  // Side illuminated RGB accent bar + power connector housing
-  if (gpu.score >= 28) {
-    box(0.006, 0.011, gpuLen * 0.68, rgbMat, gpuX - gpuW / 2 - 0.003, gpuY + gpuThick * 0.26, gpuZ, pcGroup);
-  }
-  for (let i = 0; i < gpu.fans; i++) {
-    const fz = gpu.fans === 1 ? gpuZ : (gpuZ - gpuLen * 0.32 + i * ((gpuLen * 0.64) / (gpu.fans - 1)));
-    makeFan(0.036, 0.008, rgbMat2, darkMetal, pcGroup, gpuX, gpuY - gpuThick / 2 - 0.003, fz, Math.PI / 2, 0, 0, gpu.score >= 48);
-  }
-
-  // GPU power cable (reflects selected CableMod / Lian Li Strimer RGB!)
-  if (gpu.watts >= 70) {
-    const pwrCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(gpuX - gpuW * 0.35, gpuY, gpuZ + 0.03),
-      new THREE.Vector3(gpuX - gpuW * 0.45, gpuY - 0.04, gpuZ + 0.05),
-      new THREE.Vector3(gpuX - 0.02, yBase + 0.12, gpuZ + 0.06),
-    ]);
-    pcGroup.add(new THREE.Mesh(new THREE.TubeGeometry(pwrCurve, 12, cables.rgb ? 0.0085 : 0.0065, 8, false), cableMat));
-  }
-
-  // ================= Hinged Tempered Glass Side Panel =================
-  glassPivot = new THREE.Group();
-  glassPivot.position.set(-W / 2, yBase + H / 2, -D / 2);
-  const glassMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(0.006, H - 0.024, D - 0.016),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.06, metalness: 0.85, transparent: true, opacity: 0.18, depthWrite: false })
-  );
-  glassMesh.position.set(0, 0, D / 2);
-  glassPivot.add(glassMesh);
-  box(0.009, 0.014, D - 0.014, caseMat, 0, H / 2 - 0.015, D / 2, glassPivot);
-  box(0.009, 0.014, D - 0.014, caseMat, 0, -H / 2 + 0.015, D / 2, glassPivot);
-  glassPivot.rotation.y = state.glassOpen ? 1.15 : 0;
-  pcGroup.add(glassPivot);
+  fanBlades = built.fanBlades;
+  rgbEmissiveMats = built.rgbEmissiveMats;
+  coolerLcdCtx = built.coolerLcdCtx;
+  coolerLcdTex = built.coolerLcdTex;
+  psuOledCtx = built.psuOledCtx;
+  psuOledTex = built.psuOledTex;
+  glassPivot = built.glassPivot;
 
   updateCoolerAndPsuDisplays();
   drawMonitorScreen();
