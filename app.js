@@ -2,8 +2,8 @@ import * as THREE from './three.module.js';
 import { OrbitControls } from './OrbitControls.js';
 import { RoomEnvironment } from './RoomEnvironment.js';
 import { CATEGORIES, PARTS, STARTER_BUILD, RGB_THEMES, getPart, evaluateBuild } from './parts.js?v=17';
-import { buildDeskEnvironment3D, buildMonitor3D, buildPeripherals3D, buildDeskMat3D } from './models_desk.js?v=19';
-import { buildPC3D } from './models_pc.js?v=19';
+import { buildDeskEnvironment3D, buildMonitor3D, buildPeripherals3D, buildDeskMat3D } from './models_desk.js?v=20';
+import { buildPC3D } from './models_pc.js?v=20';
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -159,10 +159,18 @@ try {
   scene.add(new THREE.AmbientLight(0xffffff, 0.65));
 }
 
-scene.add(new THREE.HemisphereLight(0xeef4ff, 0x1a1c24, 0.45));
-const keyLight = new THREE.DirectionalLight(0xeaf2ff, 1.25);
-keyLight.position.set(2.5, 4.2, 3.0);
+scene.add(new THREE.HemisphereLight(0xeef4ff, 0x1a1c24, 0.48));
+const keyLight = new THREE.DirectionalLight(0xeef4ff, 1.3);
+keyLight.position.set(2.4, 4.2, 3.0);
 scene.add(keyLight);
+
+// Subtle warm studio rim light + ScreenBar desk pool light
+const rimLight = new THREE.DirectionalLight(0xffd2b8, 0.62);
+rimLight.position.set(-2.4, 2.2, -1.8);
+scene.add(rimLight);
+const deskPoolLight = new THREE.PointLight(0xffe6cc, 0.52, 1.9, 1.6);
+deskPoolLight.position.set(-0.22, 0.64, 0.04);
+scene.add(deskPoolLight);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -183,6 +191,8 @@ let coolerLcdCtx = null;
 let psuOledTex = null;
 let psuOledCtx = null;
 let glassPivot = null;
+let caseLight = null;
+let gpuBadgeTex = null;
 let monitorScreenMesh = null;
 
 const pcGroup = new THREE.Group();
@@ -707,6 +717,9 @@ function rebuildPC3D() {
   disposeGroup(pcGroup);
   coolerLcdTex?.dispose();
   psuOledTex?.dispose();
+  gpuBadgeTex?.dispose();
+  gpuBadgeTex = null;
+  caseLight = null;
   const built = buildPC3D({
     pcGroup,
     evalData,
@@ -723,6 +736,8 @@ function rebuildPC3D() {
   psuOledCtx = built.psuOledCtx;
   psuOledTex = built.psuOledTex;
   glassPivot = built.glassPivot;
+  caseLight = built.caseLight || null;
+  gpuBadgeTex = built.gpuBadgeTex || null;
 
   updateCoolerAndPsuDisplays();
   drawMonitorScreen();
@@ -739,6 +754,10 @@ function syncRgbMaterials() {
     m.emissive.setHex(hex);
     m.emissiveIntensity = on ? 2.2 : 0;
   });
+  if (caseLight) {
+    caseLight.color.setHex(on ? theme.primary : 0xffffff);
+    caseLight.intensity = state.powerOn ? (on ? 0.9 : 0.35) : 0;
+  }
   drawMonitorScreen();
   updateCoolerAndPsuDisplays();
   wake();
@@ -748,8 +767,8 @@ function syncRgbMaterials() {
 const VIEWS = {
   desk: { pos: [0.28, 0.88, 2.38], target: [0.16, 0.34, 0] },
   pc: { pos: [0.12, 0.44, 1.08], target: [0.74, 0.30, 0.04] },
-  inside: { pos: [-0.08, 0.36, 0.56], target: [0.76, 0.31, 0.02] },
-  gpu: { pos: [0.15, 0.24, 0.62], target: [0.76, 0.25, 0.04] },
+  inside: { pos: [-0.04, 0.35, 0.34], target: [0.76, 0.31, 0.03] },
+  gpu: { pos: [0.08, 0.25, 0.26], target: [0.76, 0.23, 0.04] },
   top: { pos: [0.25, 1.85, 0.95], target: [0.22, 0.26, 0] },
   monitor: { pos: [-0.20, 0.46, 1.22], target: [-0.24, 0.44, -0.20] },
 };

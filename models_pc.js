@@ -214,11 +214,17 @@ export function buildPC3D({ pcGroup, evalData, state, RGB_THEMES, TEX, deskRgbMa
   let coolerLcdTex = null;
   let psuOledCtx = null;
   let psuOledTex = null;
+  let gpuBadgeTex = null;
 
   const { case: cs, mobo, cpu, cooler, gpu, ram, ssd, psu, fans, cables } = evalData.parts;
   const rgbTheme = RGB_THEMES[state.rgbKey];
   const rgbActive = state.powerOn && state.rgbKey !== 'off';
   const emissiveInt = rgbActive ? 2.2 : 0;
+
+  // Detect light vs dark case tone for cohesive dust filter, shroud & front mesh styling
+  const caseCol = new THREE.Color(cs.color);
+  const isWhiteCase = caseCol.r * 0.299 + caseCol.g * 0.587 + caseCol.b * 0.114 > 0.55;
+  const shroudTone = isWhiteCase ? 0xd4dae4 : 0x111319;
 
   // ================= Shared PBR Materials =================
   const caseMat = new THREE.MeshStandardMaterial({
@@ -234,8 +240,21 @@ export function buildPC3D({ pcGroup, evalData, state, RGB_THEMES, TEX, deskRgbMa
     map: TEX.meshPerf,
     bumpMap: TEX.meshPerf,
     bumpScale: 0.004,
-    roughness: 0.42,
-    metalness: 0.55,
+    roughness: 0.48,
+    metalness: 0.42,
+  });
+  const frontAirflowMeshMat = new THREE.MeshStandardMaterial({
+    color: isWhiteCase ? 0xd4dae4 : 0x14171f,
+    map: TEX.meshPerf,
+    bumpMap: TEX.meshPerf,
+    bumpScale: 0.0045,
+    roughness: isWhiteCase ? 0.52 : 0.64,
+    metalness: isWhiteCase ? 0.22 : 0.34,
+    transparent: true,
+    opacity: isWhiteCase ? 0.82 : 0.74,
+    depthWrite: false,
+    emissive: new THREE.Color(rgbTheme.primary),
+    emissiveIntensity: rgbActive && fans.rgb ? 0.05 : 0,
   });
   const accentMat = new THREE.MeshStandardMaterial({
     color: cs.accent,
@@ -269,12 +288,20 @@ export function buildPC3D({ pcGroup, evalData, state, RGB_THEMES, TEX, deskRgbMa
     metalness: 0.94,
   });
   const psuVentMat = new THREE.MeshStandardMaterial({
-    color: 0x181b24,
+    color: shroudTone,
     map: TEX.meshPerf,
     bumpMap: TEX.meshPerf,
-    bumpScale: 0.003,
-    roughness: 0.44,
-    metalness: 0.6,
+    bumpScale: 0.0032,
+    roughness: isWhiteCase ? 0.56 : 0.76,
+    metalness: isWhiteCase ? 0.16 : 0.22,
+  });
+  const shroudWallMat = new THREE.MeshStandardMaterial({
+    color: shroudTone,
+    map: TEX.brushed,
+    bumpMap: TEX.brushed,
+    bumpScale: 0.0015,
+    roughness: isWhiteCase ? 0.44 : 0.54,
+    metalness: isWhiteCase ? 0.22 : 0.34,
   });
   const copperMat = new THREE.MeshStandardMaterial({
     color: 0xd07e4a,
@@ -359,13 +386,27 @@ export function buildPC3D({ pcGroup, evalData, state, RGB_THEMES, TEX, deskRgbMa
   b(W + 0.002, 0.004, 0.006, accentMat, 0, yBase + H - 0.002, -D / 2 + 0.003, pcGroup);
   b(0.006, 0.004, D, accentMat, W / 2 - 0.003, yBase + H - 0.002, 0, pcGroup);
 
-  // Top Magnetic Perforated Dust Filter Mesh
+  // Top Magnetic Perforated Dust Filter Mesh (matched cleanly to dark/white case tone)
   const filterW = W * 0.64;
   const filterD = D * 0.68;
   const filterZ = -0.032;
   const filterY = yBase + H + 0.0012;
-  b(filterW + 0.014, 0.0022, filterD + 0.014, matteDark, -0.006, filterY, filterZ, pcGroup);
+  const filterBorderMat = isWhiteCase ? shroudWallMat : matteDark;
+  b(filterW + 0.014, 0.0022, filterD + 0.014, filterBorderMat, -0.006, filterY, filterZ, pcGroup);
   b(filterW, 0.0028, filterD, psuVentMat, -0.006, filterY + 0.0005, filterZ, pcGroup);
+
+  // Thin Recessed Internal Top LED Diffuser Strip along Upper-Left Interior Lip + Case Interior Light
+  b(0.009, 0.005, D - 0.072, matteDark, -W / 2 + 0.015, yBase + H - 0.0205, 0, pcGroup);
+  b(0.005, 0.005, D - 0.08, rgbMat, -W / 2 + 0.015, yBase + H - 0.0235, 0, pcGroup);
+
+  const caseLight = new THREE.PointLight(
+    rgbTheme.primary,
+    rgbActive ? 0.85 : 0,
+    0.72,
+    1.8
+  );
+  caseLight.position.set(-0.04, yBase + 0.34, 0.04);
+  pcGroup.add(caseLight);
 
   // Top Front I/O Panel (Power button with glowing LED ring, Reset, USB-C, 2x USB-A, Audio Jack)
   const ioY = yBase + H + 0.0018;
@@ -448,29 +489,34 @@ export function buildPC3D({ pcGroup, evalData, state, RGB_THEMES, TEX, deskRgbMa
       b(0.011, H - 0.032, 0.006, accentMat, sx, yBase + H / 2, D / 2 + 0.001, pcGroup);
     }
   } else {
-    // Perforated airflow steel front + sculpted bezel + twin angled RGB lightbars
-    b(W - 0.016, H - 0.024, 0.016, meshFrontMat, 0, yBase + H / 2, D / 2 - 0.009, pcGroup);
-    // Side intake bevel frames
-    b(0.014, H, 0.022, caseMat, -W / 2 + 0.007, yBase + H / 2, D / 2 - 0.011, pcGroup);
-    b(0.014, H, 0.022, caseMat, W / 2 - 0.007, yBase + H / 2, D / 2 - 0.011, pcGroup);
+    // Slightly recessed hexagonal airflow mesh with subtle translucency so front intake RGB fans glow through
+    b(W - 0.026, H - 0.030, 0.004, frontAirflowMeshMat, 0, yBase + H / 2, D / 2 - 0.011, pcGroup);
+    // Dark recessed internal fan-mount side brackets framing the intake bay
+    b(0.012, H - 0.036, 0.006, matteDark, -W / 2 + 0.024, yBase + H / 2, D / 2 - 0.020, pcGroup);
+    b(0.012, H - 0.036, 0.006, matteDark, W / 2 - 0.024, yBase + H / 2, D / 2 - 0.020, pcGroup);
+    // Sculpted 4-sided front intake bevel frame
+    b(0.016, H, 0.022, caseMat, -W / 2 + 0.008, yBase + H / 2, D / 2 - 0.011, pcGroup);
+    b(0.016, H, 0.022, caseMat, W / 2 - 0.008, yBase + H / 2, D / 2 - 0.011, pcGroup);
+    b(W, 0.016, 0.022, caseMat, 0, yBase + H - 0.008, D / 2 - 0.011, pcGroup);
+    b(W, 0.016, 0.022, caseMat, 0, yBase + 0.008, D / 2 - 0.011, pcGroup);
     // Twin angled RGB lightbars
-    const lbL = b(0.010, H - 0.06, 0.008, rgbMat, -W / 2 + 0.018, yBase + H / 2, D / 2 + 0.002, pcGroup);
+    const lbL = b(0.009, H - 0.06, 0.007, rgbMat, -W / 2 + 0.018, yBase + H / 2, D / 2 + 0.001, pcGroup);
     lbL.rotation.y = -0.35;
-    const lbR = b(0.010, H - 0.06, 0.008, rgbMat2, W / 2 - 0.018, yBase + H / 2, D / 2 + 0.002, pcGroup);
+    const lbR = b(0.009, H - 0.06, 0.007, rgbMat2, W / 2 - 0.018, yBase + H / 2, D / 2 + 0.001, pcGroup);
     lbR.rotation.y = 0.35;
   }
 
   // ================= 3. VENTILATED PSU SHROUD & PSU WITH LIVE OLED =================
   const shroudH = 0.105;
   const shroudTopY = yBase + 0.018 + shroudH;
-  // Top perforated deck of PSU shroud
+  // Top perforated deck of PSU shroud (matched cleanly to dark/white case tone)
   b(W - 0.022, 0.010, D - 0.036, psuVentMat, 0.004, shroudTopY - 0.005, -0.005, pcGroup);
   // Front & rear side wall sections leaving a chamfered PSU display window at z = -0.13
-  b(0.010, shroudH, 0.23, darkMetal, -W / 2 + 0.014, yBase + 0.018 + shroudH / 2, 0.095, pcGroup);
-  b(0.010, shroudH, 0.048, darkMetal, -W / 2 + 0.014, yBase + 0.018 + shroudH / 2, -0.215, pcGroup);
+  b(0.010, shroudH, 0.23, shroudWallMat, -W / 2 + 0.014, yBase + 0.018 + shroudH / 2, 0.095, pcGroup);
+  b(0.010, shroudH, 0.048, shroudWallMat, -W / 2 + 0.014, yBase + 0.018 + shroudH / 2, -0.215, pcGroup);
   // Top & bottom chamfered window trim rails
-  b(0.012, 0.016, 0.165, darkMetal, -W / 2 + 0.014, shroudTopY - 0.008, -0.125, pcGroup);
-  b(0.012, 0.016, 0.165, darkMetal, -W / 2 + 0.014, yBase + 0.026, -0.125, pcGroup);
+  b(0.012, 0.016, 0.165, shroudWallMat, -W / 2 + 0.014, shroudTopY - 0.008, -0.125, pcGroup);
+  b(0.012, 0.016, 0.165, shroudWallMat, -W / 2 + 0.014, yBase + 0.026, -0.125, pcGroup);
   // Subtle metallic accent line running along shroud edge
   b(0.003, 0.003, D - 0.05, accentMat, -W / 2 + 0.008, shroudTopY - 0.004, -0.005, pcGroup);
 
@@ -506,6 +552,9 @@ export function buildPC3D({ pcGroup, evalData, state, RGB_THEMES, TEX, deskRgbMa
   }
 
   // ================= 4. CASE FANS (FRONT INTAKE & REAR EXHAUST) =================
+  const isMeshFront = !cs.glassFront && !cs.woodFront;
+  const frontFanX = isMeshFront ? 0.0 : 0.008;
+  const frontFanZ = isMeshFront ? D / 2 - 0.031 : D / 2 - 0.038;
   const frontFans = fans.count >= 4 ? 3 : 1;
   for (let i = 0; i < frontFans; i++) {
     makeFan3D(
@@ -514,9 +563,9 @@ export function buildPC3D({ pcGroup, evalData, state, RGB_THEMES, TEX, deskRgbMa
       i % 2 === 0 ? rgbMat : rgbMat2,
       fanFrameMat,
       pcGroup,
-      0.008,
+      frontFanX,
       yBase + 0.165 + i * 0.122,
-      D / 2 - 0.038,
+      frontFanZ,
       0,
       0,
       0,
@@ -1027,12 +1076,15 @@ export function buildPC3D({ pcGroup, evalData, state, RGB_THEMES, TEX, deskRgbMa
   const gpuX = moboX - gpuW / 2 - 0.008;
   const gpuY = moboY - 0.068;
   const gpuZ = moboZ + (gpuLen - 0.24) * 0.5 - 0.005;
+  const gpuOuterX = gpuX - gpuW / 2;
+  const gpuTopY = gpuY + gpuThick / 2;
+  const gpuBotY = gpuY - gpuThick / 2;
 
   const gpuShroud = new THREE.MeshStandardMaterial({
     color: gpu.shroudColor,
     map: TEX.carbon,
     bumpMap: TEX.carbon,
-    bumpScale: 0.0025,
+    bumpScale: 0.0028,
     roughness: 0.28,
     metalness: 0.68,
   });
@@ -1040,45 +1092,162 @@ export function buildPC3D({ pcGroup, evalData, state, RGB_THEMES, TEX, deskRgbMa
     color: gpu.accentColor,
     map: TEX.gpuBackplate,
     bumpMap: TEX.gpuBackplate,
-    bumpScale: 0.003,
+    bumpScale: 0.0032,
     roughness: 0.24,
     metalness: 0.84,
   });
 
   // Exposed silver fin-stack core
-  b(gpuW - 0.012, gpuThick * 0.62, gpuLen - 0.018, silverFinMat, gpuX, gpuY, gpuZ, pcGroup);
+  b(gpuW - 0.010, gpuThick * 0.66, gpuLen - 0.016, silverFinMat, gpuX, gpuY, gpuZ, pcGroup);
 
-  // 4 Copper Heatpipes running along the visible side edge
+  // 4 Copper Heatpipes running cleanly along the visible exposed fin-stack window
+  const hpSpread = Math.min(0.0115, gpuThick * 0.18);
   const hpOffsets = [
-    [-0.011, 0.003],
-    [-0.0035, 0.001],
-    [0.004, 0.001],
-    [0.0115, 0.003],
+    [-hpSpread, 0.0028],
+    [-hpSpread * 0.34, 0.001],
+    [hpSpread * 0.34, 0.001],
+    [hpSpread, 0.0028],
   ];
   hpOffsets.forEach(([hy, hx]) => {
-    addCyl(0.0029, 0.0029, gpuLen * 0.84, 8, copperMat, gpuX - gpuW / 2 + 0.004 + hx, gpuY + hy, gpuZ, 'z', pcGroup);
+    addCyl(0.003, 0.003, gpuLen * 0.84, 8, copperMat, gpuOuterX + 0.004 + hx, gpuY + hy, gpuZ, 'z', pcGroup);
   });
 
-  // Multi-piece Angular Carbon Shroud (bottom fan plate + sculpted upper/lower side fascia + front cap)
-  b(gpuW, gpuThick * 0.24, gpuLen, gpuShroud, gpuX, gpuY - gpuThick * 0.38, gpuZ, pcGroup);
-  // Sculpted side fascia plates (angular multi-piece look)
-  b(0.009, gpuThick * 0.36, gpuLen * 0.96, gpuShroud, gpuX - gpuW / 2 + 0.002, gpuY + gpuThick * 0.25, gpuZ, pcGroup);
-  b(0.010, gpuThick * 0.22, gpuLen * 0.44, gpuAccent, gpuX - gpuW / 2 + 0.001, gpuY + gpuThick * 0.24, gpuZ - gpuLen * 0.18, pcGroup);
-  // Front GPU end-cap plate
-  b(gpuW * 0.96, gpuThick * 0.86, 0.008, gpuShroud, gpuX, gpuY, gpuZ + gpuLen / 2 - 0.003, pcGroup);
+  // Beefier Multi-Piece Angular Shroud + Side Armor Plates flanking exposed fin-stack & heatpipes
+  // Lower main fan deck housing
+  b(gpuW, gpuThick * 0.28, gpuLen, gpuShroud, gpuX, gpuBotY + gpuThick * 0.14, gpuZ, pcGroup);
+  // Lower outer chin armor strip + beveled metallic lower edge trim
+  b(0.009, gpuThick * 0.24, gpuLen * 0.98, gpuShroud, gpuOuterX + 0.002, gpuBotY + gpuThick * 0.13, gpuZ, pcGroup);
+  b(0.0045, 0.0036, gpuLen * 0.92, gpuAccent, gpuOuterX - 0.0022, gpuBotY + 0.0035, gpuZ, pcGroup);
+  // Upper outer side armor fascia plate (above exposed fin-stack & copper heatpipes)
+  b(0.010, gpuThick * 0.32, gpuLen * 0.98, gpuShroud, gpuOuterX + 0.002, gpuTopY - gpuThick * 0.16, gpuZ, pcGroup);
+  // Rear & front vertical side armor buttresses flanking the exposed silver fin-stack + copper heatpipes
+  b(0.011, gpuThick * 0.88, gpuLen * 0.125, gpuShroud, gpuOuterX + 0.001, gpuY, gpuZ - gpuLen * 0.432, pcGroup);
+  b(0.011, gpuThick * 0.88, gpuLen * 0.135, gpuShroud, gpuOuterX + 0.001, gpuY, gpuZ + gpuLen * 0.426, pcGroup);
+  // Crisp chamfered metallic accent inlays on rear & front side armor plates
+  b(0.0045, gpuThick * 0.62, gpuLen * 0.055, gpuAccent, gpuOuterX - 0.0042, gpuY, gpuZ - gpuLen * 0.432, pcGroup);
+  b(0.0045, gpuThick * 0.62, gpuLen * 0.055, gpuAccent, gpuOuterX - 0.0042, gpuY, gpuZ + gpuLen * 0.426, pcGroup);
+  // Sculpted front GPU end-cap plate with recessed intake louvers
+  b(gpuW * 0.97, gpuThick * 0.90, 0.009, gpuShroud, gpuX, gpuY, gpuZ + gpuLen / 2 - 0.003, pcGroup);
+  b(gpuW * 0.72, gpuThick * 0.46, 0.004, darkMetal, gpuX, gpuY, gpuZ + gpuLen / 2 + 0.002, pcGroup);
 
-  // Sculpted Metallic Backplate on top with Flow-Through Fin Cutout
-  b(gpuW + 0.002, 0.006, gpuLen + 0.002, gpuAccent, gpuX, gpuY + gpuThick / 2 + 0.002, gpuZ, pcGroup);
-  // Flow-through vent cutout frame + exposed silver fins inside cutout
-  const ventZ = gpuZ + gpuLen * 0.27;
-  b(gpuW * 0.62, 0.007, gpuLen * 0.28, darkMetal, gpuX - 0.008, gpuY + gpuThick / 2 + 0.003, ventZ, pcGroup);
-  b(gpuW * 0.54, 0.0075, gpuLen * 0.22, silverFinMat, gpuX - 0.008, gpuY + gpuThick / 2 + 0.0036, ventZ, pcGroup);
-
-  // Side Illuminated Brand RGB Strip
-  if (gpu.score >= 28) {
-    b(0.006, 0.010, gpuLen * 0.62, rgbMat, gpuX - gpuW / 2 - 0.0035, gpuY + gpuThick * 0.28, gpuZ + 0.01, pcGroup);
-    b(0.004, 0.004, gpuLen * 0.26, rgbMat2, gpuX - gpuW / 2 - 0.003, gpuY - gpuThick * 0.34, gpuZ + gpuLen * 0.16, pcGroup);
+  // Dynamic Brand-Accurate GPU Side Lightplate (GEFORCE RTX / GEFORCE GTX / RADEON RX / INTEL ARC)
+  const gNameUpper = String(gpu.name || '').toUpperCase();
+  let gpuBrandPrefix = 'GEFORCE';
+  let gpuBrandSeries = 'RTX';
+  let gpuBrandAccent = '#76b900';
+  if (gNameUpper.includes('ARC') || gNameUpper.includes('INTEL')) {
+    gpuBrandPrefix = 'INTEL';
+    gpuBrandSeries = 'ARC';
+    gpuBrandAccent = '#38bdf8';
+  } else if (gNameUpper.includes('RADEON') || /\bRX\b/.test(gNameUpper) || gNameUpper.includes('AMD')) {
+    gpuBrandPrefix = 'RADEON';
+    gpuBrandSeries = 'RX';
+    gpuBrandAccent = '#f43f5e';
+  } else if (gNameUpper.includes('GTX') || /\bGT\b/.test(gNameUpper)) {
+    gpuBrandPrefix = 'GEFORCE';
+    gpuBrandSeries = 'GTX';
+    gpuBrandAccent = '#76b900';
   }
+
+  const rgbHex = '#' + new THREE.Color(rgbTheme.primary).getHexString();
+  const bc = document.createElement('canvas');
+  bc.width = 512;
+  bc.height = 96;
+  const bctx = bc.getContext('2d');
+  // Deep anodized dark housing plate
+  bctx.fillStyle = '#0b0e14';
+  bctx.fillRect(0, 0, 512, 96);
+  // Subtle horizontal brushed micro-lines
+  bctx.fillStyle = 'rgba(255,255,255,0.025)';
+  for (let y = 4; y < 92; y += 4) bctx.fillRect(4, y, 504, 1);
+  // Chamfered metallic inner border
+  bctx.strokeStyle = rgbActive ? 'rgba(255,255,255,0.16)' : 'rgba(148,163,184,0.18)';
+  bctx.lineWidth = 3;
+  bctx.strokeRect(4, 4, 504, 88);
+  // Left signature brand accent bar + bottom hairline RGB theme accent
+  bctx.fillStyle = rgbActive ? gpuBrandAccent : '#334155';
+  bctx.fillRect(14, 18, 9, 60);
+  if (rgbActive) {
+    bctx.fillStyle = rgbHex;
+    bctx.fillRect(32, 78, 464, 4);
+  }
+  // Crisp illuminated two-tone typography
+  bctx.textBaseline = 'middle';
+  bctx.font = '800 42px "Segoe UI", "Inter", Arial, sans-serif';
+  const prefixText = gpuBrandPrefix + ' ';
+  const prefixW = bctx.measureText(prefixText).width;
+  const seriesW = bctx.measureText(gpuBrandSeries).width;
+  const startTextX = Math.max(36, (512 - (prefixW + seriesW)) * 0.5 + 6);
+  if (rgbActive) {
+    bctx.shadowColor = rgbHex;
+    bctx.shadowBlur = 14;
+    bctx.fillStyle = '#f8fafc';
+    bctx.fillText(prefixText, startTextX, 46);
+    bctx.shadowColor = gpuBrandAccent;
+    bctx.shadowBlur = 16;
+    bctx.fillStyle = gpuBrandAccent;
+    bctx.fillText(gpuBrandSeries, startTextX + prefixW, 46);
+  } else {
+    bctx.shadowBlur = 0;
+    bctx.fillStyle = '#64748b';
+    bctx.fillText(prefixText + gpuBrandSeries, startTextX, 46);
+  }
+
+  gpuBadgeTex = new THREE.CanvasTexture(bc);
+  gpuBadgeTex.colorSpace = THREE.SRGBColorSpace;
+  gpuBadgeTex.anisotropy = 4;
+
+  const plateLen = Math.min(0.118, gpuLen * 0.45);
+  const plateH = Math.max(0.011, Math.min(0.020, gpuThick * 0.29));
+  const plateZ = gpuZ - gpuLen * 0.175;
+  const plateY = gpuTopY - gpuThick * 0.155;
+  // Recessed dark anodized bezel around brand lightplate
+  b(0.0045, plateH + 0.0035, plateLen + 0.006, darkMetal, gpuOuterX - 0.0032, plateY, plateZ, pcGroup);
+  const brandPlateMat = new THREE.MeshStandardMaterial({
+    map: gpuBadgeTex,
+    emissiveMap: gpuBadgeTex,
+    emissive: new THREE.Color(rgbActive ? 0xffffff : 0x000000),
+    emissiveIntensity: rgbActive ? 1.55 : 0,
+    roughness: 0.22,
+    metalness: 0.35,
+  });
+  const brandPlate = new THREE.Mesh(new THREE.PlaneGeometry(plateLen, plateH), brandPlateMat);
+  brandPlate.rotation.y = -Math.PI / 2;
+  brandPlate.position.set(gpuOuterX - 0.0058, plateY, plateZ);
+  pcGroup.add(brandPlate);
+
+  // Side RGB Accent Strips (cleanly clear of brand lightplate & power header)
+  if (gpu.score >= 28) {
+    b(0.0045, 0.006, gpuLen * 0.24, rgbMat, gpuOuterX - 0.004, gpuTopY - gpuThick * 0.14, gpuZ + gpuLen * 0.28, pcGroup);
+    b(0.004, 0.0038, gpuLen * 0.38, rgbMat2, gpuOuterX - 0.0038, gpuBotY + gpuThick * 0.13, gpuZ + gpuLen * 0.06, pcGroup);
+  }
+
+  // Sharp Machined Metallic Backplate on top with Flow-Through & Exhaust Vent Cutouts
+  b(gpuW + 0.003, 0.0065, gpuLen + 0.003, gpuAccent, gpuX, gpuTopY + 0.0028, gpuZ, pcGroup);
+  // Machined chamfered outer edge rail along backplate
+  b(0.0038, 0.0074, gpuLen + 0.003, chromeMat, gpuOuterX - 0.0022, gpuTopY + 0.0028, gpuZ, pcGroup);
+  // GPU Die Rear Tension X-Bracket + 4 Silver Retention Screws
+  const dieZ = gpuZ - gpuLen * 0.15;
+  b(0.036, 0.0074, 0.036, darkMetal, gpuX + 0.004, gpuTopY + 0.0035, dieZ, pcGroup);
+  b(0.024, 0.0078, 0.024, matteDark, gpuX + 0.004, gpuTopY + 0.0038, dieZ, pcGroup);
+  [
+    [-0.014, -0.014],
+    [0.014, -0.014],
+    [-0.014, 0.014],
+    [0.014, 0.014],
+  ].forEach(([dx, dz]) => {
+    addCyl(0.002, 0.002, 0.0085, 8, chromeMat, gpuX + 0.004 + dx, gpuTopY + 0.004, dieZ + dz, 'y', pcGroup);
+  });
+  // Flow-through front vent cutout with dark bezel, exposed silver fins & machined cross-louvers
+  const ventZ = gpuZ + gpuLen * 0.265;
+  b(gpuW * 0.66, 0.0072, gpuLen * 0.30, darkMetal, gpuX - 0.006, gpuTopY + 0.0033, ventZ, pcGroup);
+  b(gpuW * 0.58, 0.0076, gpuLen * 0.24, silverFinMat, gpuX - 0.006, gpuTopY + 0.0037, ventZ, pcGroup);
+  for (let v = -1; v <= 1; v++) {
+    b(gpuW * 0.60, 0.008, 0.0045, gpuAccent, gpuX - 0.006, gpuTopY + 0.0041, ventZ + v * (gpuLen * 0.072), pcGroup);
+  }
+  // Secondary machined rear vent slot cutout near I/O bracket
+  b(gpuW * 0.44, 0.0072, gpuLen * 0.09, darkMetal, gpuX - 0.010, gpuTopY + 0.0033, gpuZ - gpuLen * 0.36, pcGroup);
+  b(gpuW * 0.38, 0.0076, gpuLen * 0.06, silverFinMat, gpuX - 0.010, gpuTopY + 0.0037, gpuZ - gpuLen * 0.36, pcGroup);
 
   // Rear Stainless Steel I/O Bracket with display port cutouts
   b(gpuW * 0.94, gpuThick * 1.16, 0.005, chromeMat, gpuX + 0.004, gpuY, gpuZ - gpuLen / 2 - 0.003, pcGroup);
@@ -1086,26 +1255,39 @@ export function buildPC3D({ pcGroup, evalData, state, RGB_THEMES, TEX, deskRgbMa
     b(0.014, 0.006, 0.007, matteDark, gpuX - 0.028 + p * 0.024, gpuY + 0.006, gpuZ - gpuLen / 2 - 0.0035, pcGroup);
   }
 
-  // Recessed Fan Shrouds + Spinning GPU Fans
+  // Sculpted Chamfered Intake Rings + Spinning Underside GPU Fans
+  const gpuFanR = gpu.fans === 3 ? Math.min(0.035, gpuLen * 0.145) : Math.min(0.036, gpuLen * 0.21);
   for (let i = 0; i < gpu.fans; i++) {
     const fz =
       gpu.fans === 1
         ? gpuZ
         : gpuZ - gpuLen * 0.32 + i * ((gpuLen * 0.64) / (gpu.fans - 1));
-    // Recessed shroud bezel ring
-    const shroudRing = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.0045, 6, 20), gpuShroud);
-    shroudRing.rotation.x = Math.PI / 2;
-    shroudRing.position.set(gpuX, gpuY - gpuThick / 2 - 0.002, fz);
-    pcGroup.add(shroudRing);
+    // Outer chamfered intake shroud ring
+    const outerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(gpuFanR + 0.0045, 0.0048, 8, 24),
+      gpuShroud
+    );
+    outerRing.rotation.x = Math.PI / 2;
+    outerRing.position.set(gpuX, gpuBotY - 0.0018, fz);
+    pcGroup.add(outerRing);
+
+    // Inner machined metallic chamfered accent ring
+    const innerChamfer = new THREE.Mesh(
+      new THREE.TorusGeometry(gpuFanR + 0.0012, 0.0020, 6, 24),
+      gpuAccent
+    );
+    innerChamfer.rotation.x = Math.PI / 2;
+    innerChamfer.position.set(gpuX, gpuBotY - 0.0038, fz);
+    pcGroup.add(innerChamfer);
 
     makeFan3D(
-      0.035,
+      gpuFanR,
       0.008,
       rgbMat2,
       darkMetal,
       pcGroup,
       gpuX,
-      gpuY - gpuThick / 2 - 0.003,
+      gpuBotY - 0.0032,
       fz,
       Math.PI / 2,
       0,
@@ -1115,30 +1297,43 @@ export function buildPC3D({ pcGroup, evalData, state, RGB_THEMES, TEX, deskRgbMa
     );
   }
 
-  // 12VHPWR / PCIe Power Header + Curved Braided Power Cable with 3 Cable Combs
+  // 12VHPWR / PCIe Power Header + Cleanly Routed Curved Cable Terminating Inside PSU Shroud Grommet
   if (gpu.watts >= 70) {
-    const pwrZ = gpuZ + 0.032;
-    // Connector socket housing
-    b(0.014, 0.014, 0.022, matteDark, gpuX - gpuW / 2 + 0.002, gpuY + 0.004, pwrZ, pcGroup);
+    const pwrZ = gpuZ + 0.03;
+    const gromX = gpuX - 0.01;
+    const gromZ = gpuZ + 0.045;
+
+    // GPU side power header socket + retention housing
+    b(0.016, 0.014, 0.024, matteDark, gpuX - gpuW * 0.44, gpuY + 0.004, pwrZ, pcGroup);
+    b(0.005, 0.016, 0.026, darkMetal, gpuX - gpuW * 0.49, gpuY + 0.004, pwrZ, pcGroup);
+
+    // Dedicated rubber cable-routing grommet flush on top of the PSU shroud deck
+    b(0.024, 0.006, 0.040, rubberMat, gromX, shroudTopY + 0.002, gromZ, pcGroup);
+    b(0.014, 0.007, 0.028, matteDark, gromX, shroudTopY + 0.0026, gromZ, pcGroup);
+
+    // Smooth S-curve starting flush at GPU header, sweeping down & inward, terminating INSIDE the shroud grommet
     const pwrCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(gpuX - gpuW / 2 - 0.003, gpuY + 0.004, pwrZ),
-      new THREE.Vector3(gpuX - gpuW / 2 - 0.020, gpuY - 0.038, pwrZ + 0.018),
-      new THREE.Vector3(gpuX - 0.018, shroudTopY - 0.002, pwrZ + 0.032),
+      new THREE.Vector3(gpuX - gpuW * 0.42, gpuY + 0.004, pwrZ),
+      new THREE.Vector3(gpuOuterX - 0.015, gpuY - 0.010, pwrZ + 0.003),
+      new THREE.Vector3(gpuX - gpuW * 0.44, shroudTopY + 0.046, pwrZ + 0.009),
+      new THREE.Vector3(gromX - 0.002, shroudTopY + 0.016, gromZ),
+      new THREE.Vector3(gromX, shroudTopY - 0.004, gromZ),
     ]);
-    [-0.006, 0.006].forEach((oz) => {
+    [-0.0065, 0, 0.0065].forEach((oz) => {
       const strand = new THREE.CatmullRomCurve3(
         pwrCurve.points.map((p) => new THREE.Vector3(p.x, p.y, p.z + oz))
       );
       pcGroup.add(
         new THREE.Mesh(
-          new THREE.TubeGeometry(strand, 14, cables.rgb ? 0.0065 : 0.0052, 7, false),
+          new THREE.TubeGeometry(strand, 18, cables.rgb ? 0.0042 : 0.0036, 7, false),
           cableMat
         )
       );
     });
-    addCableComb(pwrCurve, 0.28, 0.010, 0.024, 0.007, darkMetal, pcGroup);
-    addCableComb(pwrCurve, 0.56, 0.010, 0.024, 0.007, darkMetal, pcGroup);
-    addCableComb(pwrCurve, 0.80, 0.010, 0.024, 0.007, darkMetal, pcGroup);
+    // 3 neat parallel cable combs positioned cleanly along the visible curve
+    addCableComb(pwrCurve, 0.30, 0.022, 0.010, 0.0055, darkMetal, pcGroup);
+    addCableComb(pwrCurve, 0.54, 0.022, 0.010, 0.0055, darkMetal, pcGroup);
+    addCableComb(pwrCurve, 0.76, 0.022, 0.010, 0.0055, darkMetal, pcGroup);
   }
 
   // ================= 11. HINGED TEMPERED GLASS SIDE PANEL =================
@@ -1189,5 +1384,7 @@ export function buildPC3D({ pcGroup, evalData, state, RGB_THEMES, TEX, deskRgbMa
     psuOledCtx,
     psuOledTex,
     glassPivot,
+    caseLight,
+    gpuBadgeTex,
   };
 }
